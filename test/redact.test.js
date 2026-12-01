@@ -546,6 +546,22 @@ test('unquoted session cookie value does not swallow a closing quote', () => {
   );
 });
 
+test('unquoted session cookie value stops at a space, so a later header is not swallowed (#117)', () => {
+  // A Cookie header followed on the same log line by another header: the
+  // session value ends at the space (a space is not a cookie-octet, RFC 6265),
+  // so redact() keeps the Authorization header readable and findSensitive()
+  // still reports the session id instead of dropping it as overlapping the
+  // Bearer token that authHeader claims first.
+  const line = 'GET /cb?token=aaa Cookie: sid=abc123 Authorization: Bearer xyz789';
+  assert.equal(
+    redact(line),
+    'GET /cb?token=[TOKEN] Cookie: sid=[TOKEN] Authorization: Bearer [TOKEN]'
+  );
+  const found = findSensitive(line);
+  assert.ok(found.some((f) => f.type === 'sessionCookie' && f.value === 'abc123'));
+  assert.ok(found.some((f) => f.type === 'authHeader' && f.value === 'xyz789'));
+});
+
 test('session cookie redaction respects only / except / keepLabels and is reported by findSensitive', () => {
   assert.equal(redact('Cookie: session=abc123', { only: ['email'] }), 'Cookie: session=abc123');
   assert.equal(redact('Cookie: session=abc123', { except: ['sessionCookie'] }), 'Cookie: session=abc123');
