@@ -213,6 +213,37 @@ logger.info({ user: 'ana@example.com' }, 'Signed up with api_key = abc123secret'
 // {"level":30,"time":...,"user":"[EMAIL]","msg":"Signed up with api_key = [API_KEY]"}
 ```
 
+## Streams
+
+`redactStream(options?)` returns a Node.js `Transform` stream that redacts text as it flows through, so a large log is never held in memory unredacted. It takes the same options as `redact()` (`only`, `except`, `labels`, `keepLabels`, `replacement`, `custom`) and throws the same `RangeError` for unknown names.
+
+It is a separate entry point, so the main `redact-sensitive` import stays free of Node built-ins and keeps working in browsers and Deno:
+
+```js
+const { pipeline } = require('node:stream/promises');
+const fs = require('node:fs');
+const { redactStream } = require('redact-sensitive/src/stream');
+
+async function redactLogFile() {
+  await pipeline(
+    fs.createReadStream('app.log'),
+    redactStream({ only: ['email', 'creditCard'] }),
+    fs.createWriteStream('app.redacted.log'),
+  );
+}
+```
+
+How it works:
+
+- Input is split into lines and each line goes through `redact()`. Only the incomplete last line is kept between chunks, so a secret split across two chunks is still caught, and the output is the same however the input is chunked.
+- Input is decoded as UTF-8, so a multi-byte character split across chunks is handled. Invalid bytes become `U+FFFD`.
+- Line endings (`\n` and `\r\n`) are kept as they were. A final line with no newline is redacted and written when the stream ends.
+- Output is `Buffer` chunks; call `.setEncoding('utf8')` on the stream to read strings.
+- Private key blocks (`-----BEGIN ... PRIVATE KEY-----` to `-----END ... PRIVATE KEY-----`) span many lines, so they are the one thing held back: from the BEGIN marker to the END line, then redacted as a single `[PRIVATE_KEY]`. Text before the BEGIN marker on the same line is redacted and written out as usual. Nothing else is buffered across lines. Held text is capped at 64 KiB (real keys are a few KiB), and any one line inside a block is cut to 16 KiB. At the cap, everything before the last BEGIN that is still open is released and holding continues from there, so padding after a stray BEGIN cannot push a real key over the cap. If more than 64 KiB sits between one BEGIN and its END (a key that large, or padding inside a key), the held text is redacted as it stands, like `redact()` does for a truncated key, and the lines after it are not recognised as key. Dropping everything until an END was rejected on purpose: a single stray mention of a BEGIN line would then delete the rest of the stream.
+- Memory is bounded. A line longer than `maxLineLength` (default 64 KiB, not counting the line ending) is truncated: only its first `maxLineLength` characters are kept (minus up to 4 KiB, so a secret that is still arriving at the cut leaves no fragment) and they are redacted. The rest of that line is dropped and replaced by `[LINE_TRUNCATED]`, and the line ending is kept. Dropping is deliberate: a secret can be longer than any buffer (`password=` followed by megabytes of base64), and once it is cut, the tail no longer looks like a secret. Where the cut falls does not depend on how the input is chunked. Set `maxLineLength` above your longest line and your longest `custom` match, because a secret longer than the limit cannot be matched.
+
+Limits: because redaction is per line, a pattern that needs to match across a line break (for example a `custom` pattern containing `\n`, or `token:` with its value on the next line) will not match. Use `redact()` on the whole text if you need that.
+
 ## Browser (Vite / webpack)
 
 The package is plain CommonJS with no Node-only dependencies, so Vite and webpack bundle it as-is and the named import works without any plugin or polyfill; the snippet assumes your page has an `<input id="message">` and a `<p id="preview">`:
@@ -252,6 +283,8 @@ const found: SensitiveMatch[] = findSensitive('mail a@b.com');
 
 `redactObject` keeps the type of the value you pass in, so the redacted
 object has the same shape as the original.
+
+`redactStream` and its `RedactStreamOptions` type (`RedactOptions` plus `maxLineLength`) come from `redact-sensitive/src/stream`.
 
 ## What is redacted
 

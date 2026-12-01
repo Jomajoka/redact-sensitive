@@ -18,6 +18,14 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- `redactStream(options?)` in `redact-sensitive/src/stream`: a Node.js
+  `Transform` stream that redacts text line by line as it flows through, with
+  the same options as `redact()`. Secrets split across chunks, multi-byte UTF-8
+  and `\r\n` line endings are handled, and private key blocks up to 64 KiB
+  are redacted whole. The extra `maxLineLength` option (default 64 KiB) bounds
+  memory: a longer line is truncated and marked `[LINE_TRUNCATED]`. It is a
+  separate entry point so the main entry stays free of Node built-ins
+  ([#5](https://github.com/sharkohark1234/redact-sensitive/issues/5)).
 - Datadog API keys (32 hex characters) and application keys (40 hex
   characters) are now redacted as `[API_KEY]`, but only right after a
   Datadog key name, for example `DD_API_KEY=`, `DATADOG_APP_KEY=`,
