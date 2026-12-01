@@ -8,6 +8,24 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - Fixed Deno testing environment to support native type-checking. The Deno test command is now simply `deno test --allow-read --unstable-detect-cjs test/` without the `--no-check` flag.
   ([#82](https://github.com/sharkohark1234/redact-sensitive/issues/82)).
 
+### Changed
+
+- **Behaviour change:** `findSensitive()` now reports only the part of the
+  text that `redact()` replaces, not the whole pattern match. For example
+  `Cookie: session=abc123; theme=dark` reports `abc123` (index 16) instead of
+  the whole header line, and `Authorization: Bearer abc123` reports `abc123`.
+  This affects `sessionCookie`, `urlQuerySecret`, `authHeader`,
+  `connectionString`, `urlPassword`, `sentryDsn`, `datadogApiKey`,
+  `datadogAppKey` and `genericApiKey`; `value` and `index` move to the secret,
+  and the result shape is unchanged. A secret matched by two built-in patterns
+  is now reported once, as the pattern that runs first: a connection string
+  password only as `connectionString` (not also `urlPassword`), a Sentry DSN
+  key only as `sentryDsn` (not also `email`). A connection string without a
+  password, which `redact()` leaves alone, is no longer reported. Custom
+  patterns still report the whole match unless the entry declares `spanGroup`
+  or `spanFor`
+  ([#68](https://github.com/sharkohark1234/redact-sensitive/issues/68)).
+
 ### Fixed
 
 - The `privateKey` pattern no longer takes quadratic time on input with many
