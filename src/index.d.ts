@@ -7,7 +7,18 @@ export interface RedactOptions {
   keepLabels?: boolean;
   /** Replacement labels, keyed by pattern name or normalized sensitive key name. For example, `{ email: '[E-MAIL]' }`. Unknown names throw RangeError. `keepLabels: false` still wins over these. */
   labels?: Record<string, string>;
-  custom?: Array<{ pattern: string | RegExp; flags?: string; replacement?: string }>;
+  /**
+   * Extra patterns of your own. `findSensitive()` reports a custom match as a
+   * whole unless the entry declares `spanGroup` or `spanFor` (see
+   * `RedactPattern`) to report only the secret part of it.
+   */
+  custom?: Array<{
+    pattern: string | RegExp;
+    flags?: string;
+    replacement?: string;
+    spanGroup?: number;
+    spanFor?: (match: string, groups: string[]) => Array<[number, number]>;
+  }>;
   /** Extra object key names whose values redactObject should replace outright. */
   sensitiveKeys?: string[];
   /** Maximum nesting depth redactObject recurses into (default 100). Deeper values are replaced with '[DEPTH_LIMIT]' instead of throwing. */
@@ -17,7 +28,7 @@ export interface RedactOptions {
 export interface SensitiveMatch {
   type: string;
   value: string;
-  /** Start position of the match in the input text. */
+  /** Start position of `value` (the secret part of the match) in the input text. */
   index: number;
 }
 
@@ -36,6 +47,12 @@ export const SENSITIVE_KEYS: Map<string, string>;
  *   URL query parameter name, or the auth scheme); returns
  *   `[textToKeep, labelForTheSecret]`.
  * - `validate`: an extra check on a match; only validated matches are redacted.
+ * - `spanGroup` / `spanFor`: for patterns that redact only part of a match,
+ *   the secret part `findSensitive()` reports. `spanGroup` is a capture group
+ *   number; `spanFor` returns `[start, end]` offsets into the match, one per
+ *   secret (none if there is nothing to redact). A `labelFor` pattern needs
+ *   neither: its secret is everything after the kept text. Without any of
+ *   these, the whole match is the secret.
  */
 export interface RedactPattern {
   name: string;
@@ -44,6 +61,8 @@ export interface RedactPattern {
   replacement?: string | ((...args: any[]) => string);
   labelFor?: (match: string, groups: string[]) => [string, string];
   validate?: (match: string) => boolean;
+  spanGroup?: number;
+  spanFor?: (match: string, groups: string[]) => Array<[number, number]>;
 }
 
 /** The built-in patterns, in the order they are applied. */
@@ -51,5 +70,5 @@ export const PATTERNS: RedactPattern[];
 
 export function redact(input: string, options?: RedactOptions): string;
 export function redactObject<T>(value: T, options?: RedactOptions): T;
-/** Results are sorted by position in the text. `options.only` / `options.except` / `options.custom` work the same way as in `redact()`. */
+/** Each result is the part of the text `redact()` would replace. A secret matched by two built-in patterns is reported once, as the pattern that runs first. Results are sorted by position in the text. `options.only` / `options.except` / `options.custom` work the same way as in `redact()`. */
 export function findSensitive(input: string, options?: RedactOptions): SensitiveMatch[];

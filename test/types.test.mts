@@ -39,6 +39,20 @@ test('SensitiveMatch type: findSensitive returns typed matches sorted by positio
   assert.deepEqual(found, [{ type: 'email', value: 'a@b.com', index: 5 }]);
 });
 
+test('RedactOptions type: custom entries can declare spanGroup / spanFor', () => {
+  const options: RedactOptions = {
+    only: [],
+    custom: [
+      { pattern: 'order=(\\d+)', spanGroup: 1 },
+      { pattern: 'ref:[A-Z]+', spanFor: (match: string) => [[4, match.length]] },
+    ],
+  };
+  assert.deepEqual(findSensitive('order=123 ref:ABC', options), [
+    { type: 'custom', value: '123', index: 6 },
+    { type: 'custom', value: 'ABC', index: 14 },
+  ]);
+});
+
 test('RedactPattern type: PATTERNS entries have name, label and regex', () => {
   const patterns: RedactPattern[] = PATTERNS;
   assert.ok(patterns.length > 0);

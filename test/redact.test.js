@@ -2370,3 +2370,149 @@ test('redacts PlanetScale service tokens and keeps near misses', () => {
     assert.deepEqual(findSensitive(text, { only: ['planetscaleServiceToken'] }), []);
   }
 });
+
+// --- Issue #68: findSensitive reports only the secret span redact() replaces ---
+
+test('findSensitive reports only the session cookie value, not the whole header', () => {
+  assert.deepEqual(findSensitive('Cookie: session=abc123; theme=dark'), [
+    { type: 'sessionCookie', value: 'abc123', index: 16 },
+  ]);
+  // One finding per session cookie; harmless cookies are not reported.
+  assert.deepEqual(findSensitive('Cookie: session=abc123; sid=xyz789; theme=dark'), [
+    { type: 'sessionCookie', value: 'abc123', index: 16 },
+    { type: 'sessionCookie', value: 'xyz789', index: 28 },
+  ]);
+  // A quoted value is reported without its quotes.
+  assert.deepEqual(findSensitive('Cookie: session="abc123"'), [
+    { type: 'sessionCookie', value: 'abc123', index: 17 },
+  ]);
+  // A header with no session cookie has nothing to report.
+  assert.deepEqual(findSensitive('Cookie: theme=dark; lang=en'), []);
+});
+
+test('findSensitive reports only the value of a URL query secret', () => {
+  assert.deepEqual(findSensitive('https://example.com/callback?token=abc123&user=ana'), [
+    { type: 'urlQuerySecret', value: 'abc123', index: 35 },
+  ]);
+});
+
+test('findSensitive reports only the credential of an Authorization header', () => {
+  assert.deepEqual(findSensitive('Authorization: Bearer abc123'), [
+    { type: 'authHeader', value: 'abc123', index: 22 },
+  ]);
+  assert.deepEqual(findSensitive('Proxy-Authorization:  Basic dXNlcjpwYXNz'), [
+    { type: 'authHeader', value: 'dXNlcjpwYXNz', index: 28 },
+  ]);
+});
+
+test('findSensitive reports a connection string password once, as connectionString', () => {
+  assert.deepEqual(findSensitive('mongodb://user:abc123@localhost:27017/db'), [
+    { type: 'connectionString', value: 'abc123', index: 15 },
+  ]);
+  // A password containing '@' is still one finding.
+  assert.deepEqual(findSensitive('postgres://user:p@ss@db.example.com/app'), [
+    { type: 'connectionString', value: 'p@ss', index: 16 },
+  ]);
+  // No password (or an empty one): redact() leaves these alone, so nothing is reported.
+  assert.deepEqual(findSensitive('mongodb://user@localhost/db'), []);
+  assert.deepEqual(findSensitive('mongodb://user:@localhost/db'), []);
+});
+
+test('findSensitive reports only the password of a URL with credentials', () => {
+  assert.deepEqual(findSensitive('https://user:hunter2@example.com/x'), [
+    { type: 'urlPassword', value: 'hunter2', index: 13 },
+  ]);
+});
+
+test('findSensitive reports a Sentry DSN key once, as sentryDsn', () => {
+  assert.deepEqual(findSensitive('https://abc123@o0.ingest.sentry.io/1234567'), [
+    { type: 'sentryDsn', value: 'abc123', index: 8 },
+  ]);
+});
+
+test('findSensitive reports only the value of a Datadog key, not the key name', () => {
+  const apiKey = 'a'.repeat(32);
+  const appKey = 'b'.repeat(40);
+  assert.deepEqual(findSensitive(`DD_API_KEY=${apiKey}`), [
+    { type: 'datadogApiKey', value: apiKey, index: 11 },
+  ]);
+  assert.deepEqual(findSensitive(`"DD_APP_KEY": "${appKey}"`), [
+    { type: 'datadogAppKey', value: appKey, index: 15 },
+  ]);
+});
+
+test('findSensitive reports only the value of a generic api key assignment', () => {
+  assert.deepEqual(findSensitive('api_key: "abcdefgh12345"'), [
+    { type: 'genericApiKey', value: 'abcdefgh12345', index: 10 },
+  ]);
+});
+
+test('findSensitive reports a secret matched by two patterns once, as the first pattern', () => {
+  // urlQuerySecret runs before genericApiKey, and both see this password.
+  assert.deepEqual(findSensitive('https://example.com/login?password=hunter2222'), [
+    { type: 'urlQuerySecret', value: 'hunter2222', index: 35 },
+  ]);
+});
+
+test('findSensitive still reports whole matches for patterns that redact the whole match', () => {
+  assert.deepEqual(findSensitive('mail a@b.com, card 4111111111111111'), [
+    { type: 'email', value: 'a@b.com', index: 5 },
+    { type: 'creditCard', value: '4111111111111111', index: 19 },
+  ]);
+});
+
+test('findSensitive spans are exactly what redact() replaces', () => {
+  const replacement = '*';
+  const inputs = [
+    'Cookie: session=abc123; sid="xyz789"; theme=dark',
+    'Set-Cookie: sessionId=abc123; Path=/; HttpOnly',
+    'GET /cb?access_token=abc123&state=ok then ?api_key=zzz999',
+    'Authorization: Basic dXNlcjpwYXNz and Proxy-Authorization: Bearer abc.def',
+    'primary mongodb://u1:PASS1@h1, replica postgres://u2:PASS2@h2 done',
+    'redis://:secretpw@cache:6379 and mongodb://user@host',
+    'https://user:hunter2@example.com/x',
+    'dsn https://abc123@o0.ingest.us.sentry.io/1234567 sent',
+    `DD_API_KEY=${'c'.repeat(32)} DD_APPLICATION_KEY: '${'d'.repeat(40)}'`,
+    'password = "abcdefgh12345" and token: zyxwvuts9876',
+    'mail a@b.com, card 4111111111111111, ip 10.0.0.1',
+  ];
+  for (const input of inputs) {
+    let expected = input;
+    // Replace from the end so earlier indexes stay valid.
+    for (const { value, index } of [...findSensitive(input)].reverse()) {
+      assert.equal(input.slice(index, index + value.length), value, input);
+      expected = expected.slice(0, index) + replacement + expected.slice(index + value.length);
+    }
+    assert.equal(redact(input, { keepLabels: false, replacement }), expected, input);
+  }
+});
+
+test('findSensitive spans for custom patterns: whole match by default, or spanGroup / spanFor', () => {
+  const text = 'order=12345 ref:ABC-999';
+  assert.deepEqual(findSensitive(text, { only: [], custom: [{ pattern: 'order=\\d+' }] }), [
+    { type: 'custom', value: 'order=12345', index: 0 },
+  ]);
+  assert.deepEqual(findSensitive(text, { only: [], custom: [/ref:[A-Z]+-\d+/g] }), [
+    { type: 'custom', value: 'ref:ABC-999', index: 12 },
+  ]);
+  assert.deepEqual(findSensitive(text, { only: [], custom: [{ pattern: 'order=(\\d+)', spanGroup: 1 }] }), [
+    { type: 'custom', value: '12345', index: 6 },
+  ]);
+  assert.deepEqual(
+    findSensitive(text, {
+      only: [],
+      custom: [{ pattern: 'ref:([A-Z]+)-(\\d+)', spanFor: (match) => [[4, 7], [8, match.length]] }],
+    }),
+    [
+      { type: 'custom', value: 'ABC', index: 16 },
+      { type: 'custom', value: '999', index: 20 },
+    ]
+  );
+});
+
+test('findSensitive reports custom matches even where they overlap a built-in finding', () => {
+  assert.deepEqual(findSensitive('mail a@b.com', { custom: [{ pattern: 'a@b' }] }), [
+    { type: 'email', value: 'a@b.com', index: 5 },
+    { type: 'custom', value: 'a@b', index: 5 },
+  ]);
+});

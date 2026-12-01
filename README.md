@@ -110,6 +110,23 @@ findSensitive('mail a@b.com, card 4111111111111111', { only: ['email'] });
 // [{ type: 'email', value: 'a@b.com', index: 5 }]
 ```
 
+Each result is exactly the part `redact()` replaces, so text that `redact()` keeps readable is not reported. A secret matched by two patterns is reported once, as the more specific type:
+
+```js
+findSensitive('Cookie: session=abc123; theme=dark');
+// [{ type: 'sessionCookie', value: 'abc123', index: 16 }]
+
+findSensitive('mongodb://user:abc123@localhost:27017/db');
+// [{ type: 'connectionString', value: 'abc123', index: 15 }]
+```
+
+Custom patterns are reported as type `'custom'` with the whole match, unless the entry names the secret part: `spanGroup` (a capture group number) or `spanFor(match, groups)` (returns `[start, end]` offsets into the match, one pair per secret). Custom matches are always reported, even where a built-in type found the same text.
+
+```js
+findSensitive('order=12345', { custom: [{ pattern: 'order=(\\d+)', spanGroup: 1 }] });
+// [{ type: 'custom', value: '12345', index: 6 }]
+```
+
 ## Command line
 
 Redact a log file without writing any code:

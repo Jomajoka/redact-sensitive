@@ -547,3 +547,16 @@ test('redactStream keeps the line break after an over-long line in a block, so t
     assert.ok(!output.includes('abcd1234secretvalue99'), `chunk ${size}: ${output.slice(-120)}`);
   }
 });
+
+test('redactStream never cuts a long line so that a password or DSN key is left readable', async () => {
+  // findSensitive() reports only the secret part of these (#68), but the
+  // pattern needs the text around it to match, so a cut right after the
+  // secret must not keep it.
+  const filler = 'x'.repeat(30);
+  const line = `${filler} mongodb://user:PW7x9qPW@db.example.com/app ${filler} https://KY7x9qKY@o0.ingest.sentry.io/1234567 ${filler}\n`;
+  for (let max = 40; max < 260; max += 1) {
+    const output = await run(splitEvery(Buffer.from(line), 4), { maxLineLength: max });
+    assert.ok(!/PW7x9q|KY7x9q/.test(output), `maxLineLength ${max}: ${output}`);
+    assert.ok(output.endsWith('\n'), `maxLineLength ${max}: ${output}`);
+  }
+});
