@@ -167,10 +167,13 @@ function cookiePartSecretSpan(part) {
   // a double-quote cannot occur inside it, so a '"' after the value
   // is the closing quote of surrounding log syntax (e.g. a JSON
   // string), not part of the value — stop there too, keeping it
-  // untouched. Same for ',' separating combined cookie headers.
+  // untouched. Same for ',' separating combined cookie headers, and
+  // for a space or tab: neither is a cookie-octet, so a value ends
+  // there when headers share one log line (#117).
   const comma = core.indexOf(',');
   const quote = core.indexOf('"');
-  const cut = [comma, quote].filter((i) => i !== -1);
+  const space = core.search(/[ \t]/);
+  const cut = [comma, quote, space].filter((i) => i !== -1);
   const end = cut.length === 0 ? core.length : Math.min(...cut);
   if (end === 0) return null;
   return [coreStart, coreStart + end];
