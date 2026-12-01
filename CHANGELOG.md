@@ -28,6 +28,13 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Fixed
 
+- `findSensitive()` no longer drops a session cookie id when the `Cookie`
+  header shares a log line with a later header: an unquoted cookie value now
+  ends at a space or tab as well as at `,` or `"` (a space is not a
+  cookie-octet, RFC 6265), so `Cookie: sid=abc123 Authorization: Bearer ...`
+  reports the session id instead of losing it to the `authHeader` overlap.
+  `redact()` benefits too — it no longer swallows the rest of the line
+  ([#117](https://github.com/sharkohark1234/redact-sensitive/issues/117)).
 - The `privateKey` pattern no longer takes quadratic time on input with many
   `-----BEGIN ... PRIVATE KEY-----` lines and no `END` line: a block now
   stops at the next `BEGIN` line instead of rescanning the rest of the input
