@@ -9,7 +9,7 @@
 
 const { Transform } = require('node:stream');
 const { StringDecoder } = require('node:string_decoder');
-const { redact, findSensitive } = require('./index.js');
+const { redact, PATTERNS } = require('./index.js');
 
 // A line longer than this is truncated instead of being buffered until its
 // newline arrives. Generous: real log lines are far shorter. Kept modest
@@ -65,8 +65,8 @@ function keyPatternEnabled(options) {
   return !(options.except || []).includes('privateKey');
 }
 
-// findSensitive() loops forever on a custom pattern without the g flag, so
-// hand it g-flagged RegExp objects. redact() itself is not affected.
+// Scanning a custom pattern without the g flag would loop forever, so hand
+// matchExtents() g-flagged RegExp objects. redact() itself is not affected.
 function scanOptions(options) {
   if (!options.custom) return options;
   const custom = options.custom.map((entry) => {
@@ -76,18 +76,40 @@ function scanOptions(options) {
   return { ...options, custom };
 }
 
+// Where each enabled pattern matches in `text`, as [start, end] of the whole
+// match. Not findSensitive(): that reports only the secret part of a match
+// (#68), but a cut must not split the whole match either — the text around a
+// secret is what lets the pattern find it, so a cut just after a
+// connection-string password would leave the password readable.
+function matchExtents(text, scan) {
+  const enabled = new Set(scan.only || PATTERNS.map((pattern) => pattern.name));
+  const disabled = new Set(scan.except || []);
+  const scanners = PATTERNS.filter((pattern) => enabled.has(pattern.name) && !disabled.has(pattern.name));
+  for (const regex of scan.custom || []) scanners.push({ regex });
+  const extents = [];
+  for (const { regex: source, validate } of scanners) {
+    const regex = new RegExp(source.source, source.flags);
+    let match;
+    while ((match = regex.exec(text)) !== null) {
+      if (match[0].length === 0) regex.lastIndex++;
+      if (!validate || validate(match[0])) extents.push([match.index, match.index + match[0].length]);
+    }
+  }
+  return extents;
+}
+
 // Picks where to truncate an over-long line: `overlap` characters before the
 // end, moved back to the start of any match that crosses that point so no
 // complete secret is cut in half.
 function safeCut(text, scan, overlap) {
   let cut = text.length - overlap;
-  const matches = findSensitive(text, scan);
+  const matches = matchExtents(text, scan);
   let moved = true;
   while (moved) {
     moved = false;
-    for (const match of matches) {
-      if (match.index < cut && match.index + match.value.length > cut) {
-        cut = match.index;
+    for (const [start, end] of matches) {
+      if (start < cut && end > cut) {
+        cut = start;
         moved = true;
       }
     }
