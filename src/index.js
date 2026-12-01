@@ -240,6 +240,14 @@ const PATTERNS = [
       if (colon === -1 || colon === userinfo.length - 1) return match;
       return `${prefix}${userinfo.slice(0, colon + 1)}${label || '[PASSWORD]'}@${host}`;
     },
+    // findSensitive() reports only the password, the part after the first
+    // ':' in the userinfo — and nothing when replacement() above keeps the
+    // match as it is.
+    spanFor: (match, [prefix, userinfo]) => {
+      const colon = userinfo.indexOf(':');
+      if (colon === -1 || colon === userinfo.length - 1) return [];
+      return [[prefix.length + colon + 1, prefix.length + userinfo.length]];
+    },
   },
   {
     name: 'urlPassword',
@@ -247,6 +255,7 @@ const PATTERNS = [
     // https://user:password@host — redact only the password part.
     regex: /(\/\/[^/\s:@]+:)([^/\s@]+)(@)/g,
     replacement: '$1[PASSWORD]$3',
+    spanGroup: 2,
   },
   {
     name: 'slackWebhook',
@@ -298,6 +307,9 @@ const PATTERNS = [
     // redact(), so keepLabels / options.labels are honoured here too.
     replacement: (match, prefix, headerValue, _offset, _string, label) =>
       prefix + redactCookieHeaderValue(headerValue, label || '[TOKEN]'),
+    // One span per session cookie value, without its quotes.
+    spanFor: (match, [prefix, headerValue]) =>
+      cookieSecretSpans(headerValue).map(([start, end]) => [prefix.length + start, prefix.length + end]),
   },
   {
     name: 'sentryDsn',
@@ -315,6 +327,7 @@ const PATTERNS = [
     // so keepLabels / options.labels are honoured here too.
     replacement: (match, scheme, key, host, projectId, _offset, _string, label) =>
       `${scheme}${label || '[DSN]'}@${host}/${projectId}`,
+    spanGroup: 2,
   },
   {
     name: 'email',
@@ -726,6 +739,7 @@ const PATTERNS = [
     // so keepLabels / options.labels are honoured here too.
     replacement: (match, _value, _offset, _string, label) =>
       match.replace(/([:=]\s*['"]?)[A-Za-z0-9_\-./+=]{8,}(['"]?)/, `$1${label || '[API_KEY]'}$2`),
+    spanGroup: 1,
   },
 ];
 
@@ -910,34 +924,91 @@ function findSensitive(input, options = {}) {
   const enabled = new Set(options.only || PATTERNS.map((p) => p.name));
   const disabled = new Set(options.except || []);
   const found = [];
+  // Each finding is the secret span redact() replaces, not the whole match
+  // (#68). A secret seen by two patterns — a connection-string password that
+  // urlPassword also matches, a Sentry DSN key that email also matches — is
+  // reported once, as the pattern that comes first in PATTERNS: redact()
+  // runs patterns in that order, so the first one is the one that replaces it.
+  const taken = [];
   for (const pattern of PATTERNS) {
     if (!enabled.has(pattern.name) || disabled.has(pattern.name)) continue;
-    const regex = new RegExp(pattern.regex.source, pattern.regex.flags);
-    let match;
-    while ((match = regex.exec(input)) !== null) {
-      if (pattern.validate && !pattern.validate(match[0])) continue;
-      found.push({ type: pattern.name, value: match[0], index: match.index });
-      if (match[0].length === 0) regex.lastIndex++;
+    for (const finding of patternFindings(input, pattern, pattern.name)) {
+      if (claimSpan(taken, finding.index, finding.index + finding.value.length)) found.push(finding);
     }
   }
   // Custom patterns are reported as type 'custom'. Like redact(), they are
   // applied regardless of only / except — they are the caller's own patterns,
-  // not one of the built-in types.
+  // not one of the built-in types. They report the whole match unless the
+  // entry declares spanGroup / spanFor, and are never deduplicated against
+  // the built-in findings.
   for (const custom of options.custom || []) {
     const regex =
       custom instanceof RegExp
         ? new RegExp(custom.source, custom.flags.includes('g') ? custom.flags : custom.flags + 'g')
         : new RegExp(custom.pattern, custom.flags || 'g');
-    let match;
-    while ((match = regex.exec(input)) !== null) {
-      found.push({ type: 'custom', value: match[0], index: match.index });
-      if (match[0].length === 0) regex.lastIndex++;
-    }
+    const spans = custom instanceof RegExp ? {} : { spanGroup: custom.spanGroup, spanFor: custom.spanFor };
+    found.push(...patternFindings(input, { regex, ...spans }, 'custom'));
   }
   // Text order: sort by start position. Array.prototype.sort is stable, so
   // matches starting at the same index keep pattern order as the tie-break.
   found.sort((a, b) => a.index - b.index);
   return found;
+}
+
+// Every secret span `pattern` finds in `input`, as findings of type `type`.
+function patternFindings(input, pattern, type) {
+  // spanGroup needs the group's position, which the `d` flag provides.
+  const wantIndices = pattern.spanGroup !== undefined && !pattern.regex.hasIndices;
+  const regex = new RegExp(pattern.regex.source, pattern.regex.flags + (wantIndices ? 'd' : ''));
+  const findings = [];
+  let match;
+  while ((match = regex.exec(input)) !== null) {
+    if (match[0].length === 0) regex.lastIndex++;
+    if (pattern.validate && !pattern.validate(match[0])) continue;
+    for (const [start, end] of secretSpans(pattern, match)) {
+      // An empty span has nothing to leak, so it is not reported.
+      if (end <= start) continue;
+      findings.push({ type, value: match[0].slice(start, end), index: match.index + start });
+    }
+  }
+  return findings;
+}
+
+// The secret spans in one match, as [start, end] offsets into match[0]:
+// - spanFor(match, groups) returns them directly (zero, one or more);
+// - spanGroup: n is capture group n;
+// - labelFor patterns keep a prefix and replace the rest of the match, so
+//   the secret is everything after the kept text;
+// - otherwise redact() replaces the whole match, and that is the span.
+function secretSpans(pattern, match) {
+  if (pattern.spanFor) return pattern.spanFor(match[0], match.slice(1));
+  if (pattern.spanGroup !== undefined) {
+    const group = match.indices[pattern.spanGroup];
+    return group ? [[group[0] - match.index, group[1] - match.index]] : [];
+  }
+  if (pattern.labelFor) {
+    const [keep] = pattern.labelFor(match[0], match.slice(1));
+    return [[keep.length, match[0].length]];
+  }
+  return [[0, match[0].length]];
+}
+
+// Records the span [start, end) in `taken` and returns true, unless it shares
+// a character with a span already there. `taken` stays sorted by start and
+// its spans never overlap, so only the neighbours of the insertion point need
+// checking.
+function claimSpan(taken, start, end) {
+  let lo = 0;
+  let hi = taken.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (taken[mid][0] < start) lo = mid + 1;
+    else hi = mid;
+  }
+  if (lo > 0 && taken[lo - 1][1] > start) return false;
+  if (lo < taken.length && taken[lo][0] < end) return false;
+  taken.splice(lo, 0, [start, end]);
+  return true;
 }
 
 module.exports = { redact, redactObject, findSensitive, PATTERNS, SENSITIVE_KEYS };
