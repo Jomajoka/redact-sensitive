@@ -126,42 +126,66 @@ const SESSION_COOKIE_NAMES = new Set([
 // valid in cookie values, so a session value never contains one).
 // An empty value has nothing to leak and is left alone.
 function redactCookieHeaderValue(headerValue, label) {
-  return headerValue
-    .split(';')
-    .map((part) => {
-      const eq = part.indexOf('=');
-      if (eq === -1) return part;
-      if (!SESSION_COOKIE_NAMES.has(normalizeKeyName(part.slice(0, eq).trim()))) return part;
-      const raw = part.slice(eq + 1);
-      const leading = (raw.match(/^\s*/) || [''])[0];
-      const trailing = (raw.match(/\s*$/) || [''])[0];
-      const core = raw.slice(leading.length, raw.length - trailing.length);
-      if (core === '') return part;
-      let value;
-      let rest = '';
-      if (core.startsWith('"')) {
-        const closing = core.indexOf('"', 1);
-        if (closing === -1) return part;
-        value = `"${label}"`;
-        rest = core.slice(closing + 1);
-      } else {
-        // An unquoted cookie value is a run of cookie-octets (RFC 6265):
-        // a double-quote cannot occur inside it, so a '"' after the value
-        // is the closing quote of surrounding log syntax (e.g. a JSON
-        // string), not part of the value — stop there too, keeping it
-        // untouched. Same for ',' separating combined cookie headers.
-        const comma = core.indexOf(',');
-        const quote = core.indexOf('"');
-        const cut = [comma, quote].filter((i) => i !== -1);
-        const end = cut.length === 0 ? -1 : Math.min(...cut);
-        const valuePart = end === -1 ? core : core.slice(0, end);
-        if (valuePart === '') return part;
-        value = label;
-        rest = end === -1 ? '' : core.slice(end);
-      }
-      return `${part.slice(0, eq + 1)}${leading}${value}${rest}${trailing}`;
-    })
-    .join(';');
+  return replaceSpans(headerValue, cookieSecretSpans(headerValue), label);
+}
+
+// The session cookie values inside one Cookie / Set-Cookie header value, as
+// [start, end] offsets into `headerValue`. Shared by redact() (which
+// replaces these spans) and findSensitive() (which reports them), so the two
+// cannot disagree about what a session value is.
+function cookieSecretSpans(headerValue) {
+  const spans = [];
+  let offset = 0;
+  for (const part of headerValue.split(';')) {
+    const span = cookiePartSecretSpan(part);
+    if (span) spans.push([offset + span[0], offset + span[1]]);
+    offset += part.length + 1;
+  }
+  return spans;
+}
+
+// The secret span inside one `name=value` cookie part, or null if the part
+// is not a session cookie or has nothing to redact.
+function cookiePartSecretSpan(part) {
+  const eq = part.indexOf('=');
+  if (eq === -1) return null;
+  if (!SESSION_COOKIE_NAMES.has(normalizeKeyName(part.slice(0, eq).trim()))) return null;
+  const raw = part.slice(eq + 1);
+  const leading = (raw.match(/^\s*/) || [''])[0];
+  const trailing = (raw.match(/\s*$/) || [''])[0];
+  const core = raw.slice(leading.length, raw.length - trailing.length);
+  if (core === '') return null;
+  const coreStart = eq + 1 + leading.length;
+  if (core.startsWith('"')) {
+    // A quoted value: the secret is what sits between the quotes, which
+    // stay in place.
+    const closing = core.indexOf('"', 1);
+    if (closing === -1) return null;
+    return [coreStart + 1, coreStart + closing];
+  }
+  // An unquoted cookie value is a run of cookie-octets (RFC 6265):
+  // a double-quote cannot occur inside it, so a '"' after the value
+  // is the closing quote of surrounding log syntax (e.g. a JSON
+  // string), not part of the value — stop there too, keeping it
+  // untouched. Same for ',' separating combined cookie headers.
+  const comma = core.indexOf(',');
+  const quote = core.indexOf('"');
+  const cut = [comma, quote].filter((i) => i !== -1);
+  const end = cut.length === 0 ? core.length : Math.min(...cut);
+  if (end === 0) return null;
+  return [coreStart, coreStart + end];
+}
+
+// Replaces each [start, end] span of `text` with `label`. Spans must be in
+// order and must not overlap.
+function replaceSpans(text, spans, label) {
+  let out = '';
+  let last = 0;
+  for (const [start, end] of spans) {
+    out += text.slice(last, start) + label;
+    last = end;
+  }
+  return out + text.slice(last);
 }
 
 function ipv4Valid(text) {
