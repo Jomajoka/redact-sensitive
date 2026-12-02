@@ -317,6 +317,7 @@ object has the same shape as the original.
 | GitLab access tokens (`gitlabToken`) | `glpat-` + 20 or more base64url characters → `[TOKEN]` |
 | DigitalOcean tokens (`digitalOceanToken`) | `dop_v1_`, `doo_v1_` or `dor_v1_` + 64 hex characters → `[TOKEN]` |
 | Supabase access tokens (`supabaseToken`) | `sbp_`, `sbp_oauth_` or `sbp_v0_` + 40 lowercase hex characters → `[TOKEN]` |
+| Perplexity API keys (`perplexityApiKey`) | `pplx-` + 48 alphanumeric characters → `[API_KEY]`; placeholders such as `pplx-...`, shorter or longer runs and prefixes glued to a longer word are left alone |
 | Replicate API tokens (`replicateApiToken`) | `r8_` + 37 alphanumeric characters → `[API_KEY]` |
 | New Relic user API keys (`newRelicApiKey`) | `NRAK-` + 27 lowercase letters and digits → `[API_KEY]` |
 | Datadog API keys (`datadogApiKey`) | 32 hex characters, only right after a Datadog API key name such as `DD_API_KEY`, `DATADOG_API_KEY`, `datadog_api_key` or the `DD-API-KEY` header (any case, `_` / `-` optional, `=` or `:`, optional quotes) → key name kept, value → `[API_KEY]`; bare MD5 hashes are left alone |

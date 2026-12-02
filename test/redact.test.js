@@ -2709,3 +2709,61 @@ test('findSensitive reports custom matches even where they overlap a built-in fi
     { type: 'custom', value: 'a@b', index: 5 },
   ]);
 });
+
+// --- Issue #125: Perplexity API keys (pplx- + 48 alphanumeric characters) ---
+
+// Built at runtime so no key-shaped literal is committed.
+const perplexityBody = () => `${'a1'.repeat(12)}${'Bc'.repeat(12)}`;
+const perplexityKey = (body = perplexityBody()) => `pplx-${body}`;
+
+test('perplexityKey fixture has a 48-character body', () => {
+  assert.equal(perplexityBody().length, 48);
+  assert.equal(perplexityKey().length, 53);
+});
+
+test('redacts a Perplexity API key', () => {
+  const key = perplexityKey();
+  assert.equal(redact(key), '[API_KEY]');
+  assert.equal(redact(`key ${key} end`), 'key [API_KEY] end');
+  assert.equal(redact(`PERPLEXITY_API_KEY=${key}`), 'PERPLEXITY_API_KEY=[API_KEY]');
+  assert.equal(redact(`"${key}".`), '"[API_KEY]".');
+  assert.deepEqual(findSensitive(`key ${key}`, { only: ['perplexityApiKey'] }), [
+    { type: 'perplexityApiKey', value: key, index: 4 },
+  ]);
+});
+
+test('Perplexity near misses and ordinary text stay untouched', () => {
+  for (const text of [
+    'Ask Perplexity about it',
+    'Set PERPLEXITY_API_KEY to your pplx-... key',
+    'pplx-',
+    perplexityKey('a'.repeat(47)),
+    perplexityKey('a'.repeat(49)),
+    perplexityKey(`${'a'.repeat(47)}_`),
+    perplexityKey(`${'a'.repeat(24)}-${'a'.repeat(23)}`),
+    `PPLX-${perplexityBody()}`,
+    `pplx_${perplexityBody()}`,
+    // A prefix glued to a longer word is not a key.
+    `x${perplexityKey()}`,
+    `_${perplexityKey()}`,
+    `-${perplexityKey()}`,
+  ]) {
+    assert.equal(redact(text, { only: ['perplexityApiKey'] }), text);
+    assert.deepEqual(findSensitive(text, { only: ['perplexityApiKey'] }), []);
+  }
+});
+
+test('two Perplexity keys in one line are each redacted', () => {
+  const a = perplexityKey();
+  const b = perplexityKey('Z9'.repeat(24));
+  assert.equal(redact(`${a} ${b}`), '[API_KEY] [API_KEY]');
+  assert.equal(redact(`${a},${b}`), '[API_KEY],[API_KEY]');
+});
+
+test('perplexityApiKey honours pattern filters and labels', () => {
+  const key = perplexityKey();
+  assert.equal(redact(key, { except: ['perplexityApiKey'] }), key);
+  assert.equal(redact(key, { only: ['perplexityApiKey'] }), '[API_KEY]');
+  assert.equal(redact(key, { labels: { perplexityApiKey: '[PERPLEXITY]' } }), '[PERPLEXITY]');
+  assert.equal(redact(key, { only: ['email'] }), key);
+});
