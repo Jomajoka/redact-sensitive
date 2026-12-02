@@ -2037,6 +2037,103 @@ test('herokuApiKey honours pattern filters and labels', () => {
   assert.equal(redact(token, { only: ['email'] }), token);
 });
 
+// --- Issue #120: Netlify authentication tokens (nfp_...) ---
+
+// Placeholder assembled at runtime so no token-shaped literal is committed:
+// a token-kind prefix (`nfp_` by default) and a 36-character body, 40
+// characters in all. The body includes `_` and `-` so the tests cover the
+// whole base64url alphabet the pattern accepts.
+const netlifyBody = () => `${'a'.repeat(12)}_${'B'.repeat(12)}-${'c1'.repeat(5)}`;
+const netlifyToken = (body = netlifyBody(), kind = 'p') => `nf${kind}_${body}`;
+
+test('netlifyToken fixture is 40 characters', () => {
+  assert.equal(netlifyBody().length, 36);
+  assert.equal(netlifyToken().length, 40);
+});
+
+test('redacts a Netlify personal access token', () => {
+  const token = netlifyToken();
+  assert.equal(redact(token), '[TOKEN]');
+  assert.equal(redact(`token ${token} leaked`), 'token [TOKEN] leaked');
+  assert.equal(redact(`NETLIFY_AUTH_TOKEN=${token}`), 'NETLIFY_AUTH_TOKEN=[TOKEN]');
+  assert.equal(redact(`{"token":"${token}"}`), '{"token":"[TOKEN]"}');
+  assert.equal(redact(`(${token}), then`), '([TOKEN]), then');
+  assert.equal(redact(`See ${token}.`), 'See [TOKEN].');
+  assert.deepEqual(findSensitive(`key ${token}`), [
+    { type: 'netlifyToken', value: token, index: 4 },
+  ]);
+});
+
+test('redacts every Netlify token kind (nfp_, nfc_, nfo_, nfu_, nfb_)', () => {
+  for (const kind of ['p', 'c', 'o', 'u', 'b']) {
+    const token = netlifyToken(netlifyBody(), kind);
+    assert.equal(redact(`token ${token}`), 'token [TOKEN]');
+    assert.deepEqual(findSensitive(token, { only: ['netlifyToken'] }), [
+      { type: 'netlifyToken', value: token, index: 0 },
+    ]);
+  }
+});
+
+test('Netlify tokens with a 32-character or longer body are redacted whole', () => {
+  for (const body of ['a'.repeat(32), 'a'.repeat(42), `${'a'.repeat(35)}-`, `${'a'.repeat(35)}_`]) {
+    assert.equal(redact(`token ${netlifyToken(body)} end`), 'token [TOKEN] end');
+  }
+});
+
+test('Netlify Bearer tokens are redacted by the authorization header rule first', () => {
+  const token = netlifyToken();
+  assert.equal(redact(`Authorization: Bearer ${token}`), 'Authorization: Bearer [TOKEN]');
+  assert.equal(
+    redact(`Authorization: Bearer ${token}`, { only: ['netlifyToken'] }),
+    'Authorization: Bearer [TOKEN]',
+  );
+});
+
+test('Netlify near misses and ordinary text stay untouched', () => {
+  for (const text of [
+    'Deployed to Netlify with netlify deploy --prod',
+    'NETLIFY_AUTH_TOKEN is not set',
+    'nfp_',
+    'nfp_abc',
+    'nfp_...',
+    'Netlify tokens start with nfp_ and are 40 characters long',
+    netlifyToken('a'.repeat(31)),
+    // Characters outside the alphabet end the run, leaving only a short body.
+    netlifyToken(`${'a'.repeat(18)}.${'a'.repeat(17)}`),
+    netlifyToken(`${'a'.repeat(18)}!${'a'.repeat(17)}`),
+    // Unknown token kind, uppercase or missing separator.
+    netlifyToken(netlifyBody(), 'x'),
+    netlifyToken(netlifyBody(), 'f'),
+    `NFP_${netlifyBody()}`,
+    `nfp${netlifyBody()}`,
+    `nfp-${netlifyBody()}`,
+    // A prefix glued to a longer word is not a token.
+    `x${netlifyToken()}`,
+    `_${netlifyToken()}`,
+    `-${netlifyToken()}`,
+    `9${netlifyToken()}`,
+  ]) {
+    assert.equal(redact(text, { only: ['netlifyToken'] }), text);
+    assert.deepEqual(findSensitive(text, { only: ['netlifyToken'] }), []);
+  }
+});
+
+test('two Netlify tokens in one line are each redacted', () => {
+  const a = netlifyToken();
+  const b = netlifyToken('c'.repeat(36), 'c');
+  assert.equal(redact(`${a} ${b}`), '[TOKEN] [TOKEN]');
+  assert.equal(redact(`${a},${b}`), '[TOKEN],[TOKEN]');
+});
+
+test('netlifyToken honours pattern filters and labels', () => {
+  const token = netlifyToken();
+  assert.equal(redact(token, { except: ['netlifyToken'] }), token);
+  assert.equal(redact(token, { only: ['netlifyToken'] }), '[TOKEN]');
+  assert.equal(redact(token, { labels: { netlifyToken: '[NETLIFY]' } }), '[NETLIFY]');
+  assert.equal(redact(token, { keepLabels: false, replacement: '***' }), '***');
+  assert.equal(redact(token, { only: ['email'] }), token);
+});
+
 // --- Issue #51: Mapbox secret tokens (sk.eyJ...) ---
 
 // Placeholders assembled at runtime so no token-shaped literal is

@@ -614,6 +614,21 @@ const PATTERNS = [
     regex: /(?<![A-Za-z0-9_-])HRKU-[A-Za-z0-9_-]{60}(?![A-Za-z0-9_-])/g,
   },
   {
+    name: 'netlifyToken',
+    label: '[TOKEN]',
+    // Netlify authentication tokens (format introduced Nov 2023): `nf` plus
+    // one letter naming the token kind — `nfp_` personal access, `nfc_` CLI,
+    // `nfo_` OAuth, `nfu_` app.netlify.com, `nfb_` build — then a long
+    // base64url body. Netlify does not publish the exact body length, so
+    // any run of 32 or more characters matches rather than an exact count;
+    // the body runs to the first character outside that alphabet, so
+    // sentence punctuation after a token ends it. As with herokuApiKey, `_`
+    // and `-` count as token characters in the lookbehind: a prefix glued to
+    // a longer word (`xnfp_...`, `my-nfp_...`) is not a token. Legacy
+    // unprefixed tokens are deliberately not matched.
+    regex: /(?<![A-Za-z0-9_-])nf[pcoub]_[A-Za-z0-9_-]{32,}/g,
+  },
+  {
     name: 'datadogApiKey',
     label: '[API_KEY]',
     // Datadog API keys are exactly 32 hex characters — the same shape as an
