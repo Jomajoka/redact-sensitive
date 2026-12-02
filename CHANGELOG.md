@@ -56,6 +56,12 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   now redacted as `[API_KEY]`; placeholders such as `pplx-...` and ordinary
   text mentioning Perplexity are left alone
   ([#125](https://github.com/sharkohark1234/redact-sensitive/issues/125)).
+- Vercel tokens are now redacted as `[TOKEN]`: the prefixed formats (`vcp_`,
+  `vci_`, `vca_`, `vcr_`, `vck_` followed by 20 or more alphanumeric
+  characters), and legacy 24-character tokens only right after
+  `VERCEL_TOKEN` or `VERCEL_API_TOKEN`, keeping the key name; short
+  lookalikes and bare identifiers are left alone
+  ([#119](https://github.com/sharkohark1234/redact-sensitive/issues/119)).
 - `redactStream(options?)` in `redact-sensitive/src/stream`: a Node.js
   `Transform` stream that redacts text line by line as it flows through, with
   the same options as `redact()`. Secrets split across chunks, multi-byte UTF-8

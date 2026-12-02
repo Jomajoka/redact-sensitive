@@ -2767,3 +2767,80 @@ test('perplexityApiKey honours pattern filters and labels', () => {
   assert.equal(redact(key, { labels: { perplexityApiKey: '[PERPLEXITY]' } }), '[PERPLEXITY]');
   assert.equal(redact(key, { only: ['email'] }), key);
 });
+
+// --- Issue #119: Vercel tokens (vcp_/vci_/vca_/vcr_/vck_ + legacy 24-char) ---
+
+// Built at runtime so no token-shaped literal is committed.
+const vercelBody = () => 'A1b2'.repeat(6);
+const vercelToken = (kind = 'p', body = vercelBody()) => `vc${kind}_${body}`;
+const vercelLegacy = () => 'x9Y8'.repeat(6);
+const VERCEL_ONLY = { only: ['vercelApiToken'] };
+
+test('vercel fixtures have the expected lengths', () => {
+  assert.equal(vercelBody().length, 24);
+  assert.equal(vercelLegacy().length, 24);
+});
+
+test('redacts every prefixed Vercel token type', () => {
+  for (const kind of ['p', 'i', 'a', 'r', 'k']) {
+    const token = vercelToken(kind);
+    assert.equal(redact(token), '[TOKEN]', token);
+    assert.equal(redact(`deploy with ${token}.`), 'deploy with [TOKEN].');
+    assert.deepEqual(findSensitive(`t ${token}`, VERCEL_ONLY), [
+      { type: 'vercelApiToken', value: token, index: 2 },
+    ]);
+  }
+  assert.equal(redact(vercelToken('p', 'Z'.repeat(20))), '[TOKEN]');
+  assert.equal(redact(vercelToken('k', 'Z'.repeat(60))), '[TOKEN]');
+});
+
+test('redacts a legacy Vercel token only after a Vercel key name, keeping the name', () => {
+  const value = vercelLegacy();
+  for (const [prefix, suffix] of [
+    ['VERCEL_TOKEN=', ''],
+    ['VERCEL_API_TOKEN: ', ''],
+    ['export VERCEL_TOKEN="', '"'],
+    ["vercel_token='", "'"],
+    ['{"VERCEL_TOKEN": "', '"}'],
+  ]) {
+    assert.equal(redact(`${prefix}${value}${suffix}`, VERCEL_ONLY), `${prefix}[TOKEN]${suffix}`);
+  }
+  assert.deepEqual(findSensitive(`VERCEL_TOKEN=${value}`, VERCEL_ONLY), [
+    { type: 'vercelApiToken', value, index: 13 },
+  ]);
+});
+
+test('Vercel near misses and ordinary text stay untouched', () => {
+  for (const text of [
+    'Deployed to Vercel with vercel --prod',
+    'VERCEL_TOKEN is not set',
+    'vcp_abc',
+    vercelToken('p', 'a'.repeat(19)),
+    vercelToken('x'),
+    vercelToken('p', `${'a'.repeat(12)}-${'a'.repeat(12)}`),
+    `VCP_${vercelBody()}`,
+    `vcp-${vercelBody()}`,
+    // A prefix glued to a longer word is not a token.
+    `x${vercelToken()}`,
+    `_${vercelToken()}`,
+    `-${vercelToken()}`,
+    // Legacy shape without a Vercel key name, or with the wrong length.
+    vercelLegacy(),
+    `project_id=${vercelLegacy()}`,
+    `MY_VERCEL_TOKEN=${vercelLegacy()}`,
+    `VERCEL_TOKEN=${vercelLegacy()}a`,
+    `VERCEL_TOKEN=${vercelLegacy().slice(1)}`,
+    `VERCEL_TOKEN=\n${vercelLegacy()}`,
+  ]) {
+    assert.equal(redact(text, VERCEL_ONLY), text, text);
+    assert.deepEqual(findSensitive(text, VERCEL_ONLY), [], text);
+  }
+});
+
+test('vercelApiToken honours pattern filters and labels', () => {
+  const token = vercelToken();
+  assert.equal(redact(token, { except: ['vercelApiToken'] }), token);
+  assert.equal(redact(token, { labels: { vercelApiToken: '[VERCEL]' } }), '[VERCEL]');
+  assert.equal(redact(token, { only: ['email'] }), token);
+  assert.equal(redact(`${token} ${vercelToken('k')}`), '[TOKEN] [TOKEN]');
+});
