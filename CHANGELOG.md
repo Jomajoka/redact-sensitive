@@ -48,6 +48,10 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `[TOKEN]`; short lookalikes such as `nfp_abc` and ordinary text mentioning
   Netlify are left alone
   ([#120](https://github.com/sharkohark1234/redact-sensitive/issues/120)).
+- Railway API tokens (UUID v4 values) are now redacted as `[API_KEY]`, but
+  only right after `RAILWAY_TOKEN`, `RAILWAY_API_TOKEN` or
+  `RAILWAY_PROJECT_TOKEN`; bare UUIDs and unrelated identifiers are left alone
+  ([#121](https://github.com/sharkohark1234/redact-sensitive/issues/121)).
 - `redactStream(options?)` in `redact-sensitive/src/stream`: a Node.js
   `Transform` stream that redacts text line by line as it flows through, with
   the same options as `redact()`. Secrets split across chunks, multi-byte UTF-8
