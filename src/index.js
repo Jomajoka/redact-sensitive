@@ -433,6 +433,23 @@ const PATTERNS = [
     regex: /\bfigd_[A-Za-z0-9]{40,}\b/g,
   },
   {
+    name: 'vercelApiToken',
+    label: '[TOKEN]',
+    // Vercel tokens issued since Feb 2026 carry a type prefix: `vcp_`
+    // (personal access), `vci_` (integration), `vca_` (app access), `vcr_`
+    // (app refresh) and `vck_` (API key), then an alphanumeric body. Vercel
+    // publishes no body length, so any run of 20 or more matches; shorter
+    // lookalikes such as `vcp_abc` stay readable. `_` and `-` count as token
+    // characters on both sides, so a prefix glued to a longer word is not a
+    // token. Older tokens are a bare run of 24 alphanumerics, which looks like
+    // any identifier, so (as with railwayApiToken) they are only redacted
+    // right after `VERCEL_TOKEN` or `VERCEL_API_TOKEN` (upper or lower case),
+    // keeping the key name. The two shapes share one pattern so they can be
+    // switched off together with `except: ['vercelApiToken']`.
+    regex: /(?<![A-Za-z0-9_-])(?:((?:VERCEL|vercel)_(?:(?:API|api)_)?(?:TOKEN|token)["']?[ 	]*[:=][ 	]*["']?)[A-Za-z0-9]{24}|vc[piark]_[A-Za-z0-9]{20,})(?![A-Za-z0-9_-])/g,
+    labelFor: (match, groups) => [groups[0] || '', '[TOKEN]'],
+  },
+  {
     name: 'supabaseToken',
     label: '[TOKEN]',
     // The CLI accepts sbp_, sbp_oauth_ and sbp_v0_ followed by 40 lowercase
