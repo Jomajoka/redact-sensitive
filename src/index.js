@@ -645,6 +645,15 @@ const PATTERNS = [
     labelFor: (match, groups) => [groups[0], '[API_KEY]'],
   },
   {
+    name: 'railwayApiToken',
+    label: '[API_KEY]',
+    // Railway's unprefixed UUID v4 tokens look like ordinary identifiers.
+    // Require a Railway key name, preserving it and any quotes or spacing.
+    // Do not match a longer key name, a partial value, or across a newline.
+    regex: /(?<![A-Za-z0-9_-])(RAILWAY_(?:API_|PROJECT_)?TOKEN["']?[ \t]*[:=][ \t]*["']?)[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}(?![\w-])/gi,
+    labelFor: (match, groups) => [groups[0], '[API_KEY]'],
+  },
+  {
     name: 'datadogAppKey',
     label: '[API_KEY]',
     // Datadog application keys are exactly 40 hex characters — the same shape
