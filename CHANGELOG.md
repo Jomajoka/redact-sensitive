@@ -62,6 +62,10 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   `VERCEL_TOKEN` or `VERCEL_API_TOKEN`, keeping the key name; short
   lookalikes and bare identifiers are left alone
   ([#119](https://github.com/sharkohark1234/redact-sensitive/issues/119)).
+- Docker Hub personal access tokens (`dckr_pat_` followed by 27 base64url
+  characters) are now redacted as `[TOKEN]`; placeholders such as
+  `dckr_pat_...` and ordinary text mentioning Docker are left alone
+  ([#124](https://github.com/sharkohark1234/redact-sensitive/issues/124)).
 - `redactStream(options?)` in `redact-sensitive/src/stream`: a Node.js
   `Transform` stream that redacts text line by line as it flows through, with
   the same options as `redact()`. Secrets split across chunks, multi-byte UTF-8

@@ -2844,3 +2844,62 @@ test('vercelApiToken honours pattern filters and labels', () => {
   assert.equal(redact(token, { only: ['email'] }), token);
   assert.equal(redact(`${token} ${vercelToken('k')}`), '[TOKEN] [TOKEN]');
 });
+
+// --- Issue #124: Docker Hub personal access tokens (dckr_pat_ + 27 chars) ---
+
+// Built at runtime so no token-shaped literal is committed. The body mixes
+// `_` and `-`, which Docker's base64url token bodies can contain.
+const dockerBody = () => `${'aB3'.repeat(4)}_${'cD4'.repeat(3)}-${'e5'.repeat(2)}`;
+const dockerToken = (body = dockerBody()) => `dckr_pat_${body}`;
+
+test('dockerToken fixture has a 27-character body', () => {
+  assert.equal(dockerBody().length, 27);
+  assert.equal(dockerToken().length, 36);
+});
+
+test('redacts a Docker Hub personal access token', () => {
+  const token = dockerToken();
+  assert.equal(redact(token), '[TOKEN]');
+  assert.equal(redact(`token ${token} end`), 'token [TOKEN] end');
+  assert.equal(redact(`docker login -u me -p ${token}`), 'docker login -u me -p [TOKEN]');
+  assert.equal(redact(`'${token}'.`), "'[TOKEN]'.");
+  assert.equal(redact(dockerToken('A'.repeat(27))), '[TOKEN]');
+  assert.deepEqual(findSensitive(`pat ${token}`, { only: ['dockerHubToken'] }), [
+    { type: 'dockerHubToken', value: token, index: 4 },
+  ]);
+});
+
+test('Docker Hub near misses and ordinary text stay untouched', () => {
+  for (const text of [
+    'docker login with a personal access token',
+    'Create a token that starts with dckr_pat_... in Account settings',
+    'dckr_pat_',
+    dockerToken('a'.repeat(26)),
+    dockerToken('a'.repeat(28)),
+    dockerToken(`${'a'.repeat(13)}.${'a'.repeat(13)}`),
+    `DCKR_PAT_${dockerBody()}`,
+    `dckr-pat-${dockerBody()}`,
+    // A prefix glued to a longer word is not a token.
+    `x${dockerToken()}`,
+    `_${dockerToken()}`,
+    `-${dockerToken()}`,
+  ]) {
+    assert.equal(redact(text, { only: ['dockerHubToken'] }), text);
+    assert.deepEqual(findSensitive(text, { only: ['dockerHubToken'] }), []);
+  }
+});
+
+test('two Docker Hub tokens in one line are each redacted', () => {
+  const a = dockerToken();
+  const b = dockerToken('Z'.repeat(27));
+  assert.equal(redact(`${a} ${b}`), '[TOKEN] [TOKEN]');
+  assert.equal(redact(`${a},${b}`), '[TOKEN],[TOKEN]');
+});
+
+test('dockerHubToken honours pattern filters and labels', () => {
+  const token = dockerToken();
+  assert.equal(redact(token, { except: ['dockerHubToken'] }), token);
+  assert.equal(redact(token, { only: ['dockerHubToken'] }), '[TOKEN]');
+  assert.equal(redact(token, { labels: { dockerHubToken: '[DOCKER]' } }), '[DOCKER]');
+  assert.equal(redact(token, { only: ['email'] }), token);
+});
