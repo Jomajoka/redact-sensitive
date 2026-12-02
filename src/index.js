@@ -482,6 +482,16 @@ const PATTERNS = [
     regex: /\bsk-or-v1-[0-9a-f]{64}\b/g,
   },
   {
+    name: 'perplexityApiKey',
+    label: '[API_KEY]',
+    // Perplexity API keys: the literal `pplx-` prefix followed by exactly 48
+    // alphanumeric characters. The exact length keeps placeholders such as
+    // `pplx-...` untouched, and `_` and `-` count as key characters on both
+    // sides, so a prefix glued to a longer word (`xpplx-...`) or a longer run
+    // is not matched.
+    regex: /(?<![A-Za-z0-9_-])pplx-[A-Za-z0-9]{48}(?![A-Za-z0-9_-])/g,
+  },
+  {
     name: 'anthropicApiKey',
     label: '[API_KEY]',
     // Anthropic Claude API keys: sk-ant-api03- and sk-ant-admin01- followed by
