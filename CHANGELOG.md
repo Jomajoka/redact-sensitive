@@ -52,6 +52,10 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   only right after `RAILWAY_TOKEN`, `RAILWAY_API_TOKEN` or
   `RAILWAY_PROJECT_TOKEN`; bare UUIDs and unrelated identifiers are left alone
   ([#121](https://github.com/sharkohark1234/redact-sensitive/issues/121)).
+- Perplexity API keys (`pplx-` followed by 48 alphanumeric characters) are
+  now redacted as `[API_KEY]`; placeholders such as `pplx-...` and ordinary
+  text mentioning Perplexity are left alone
+  ([#125](https://github.com/sharkohark1234/redact-sensitive/issues/125)).
 - `redactStream(options?)` in `redact-sensitive/src/stream`: a Node.js
   `Transform` stream that redacts text line by line as it flows through, with
   the same options as `redact()`. Secrets split across chunks, multi-byte UTF-8
