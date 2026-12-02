@@ -324,6 +324,7 @@ object has the same shape as the original.
 | Figma personal access tokens (`figmaToken`) | `figd_` + 40 or more alphanumeric characters → `[TOKEN]` |
 | Notion API tokens (`notionToken`) | `ntn_` or `secret_` + 40 or more alphanumeric characters → `[TOKEN]` |
 | Heroku API tokens (`herokuApiKey`) | `HRKU-` + 60 base64url characters (`A-Z a-z 0-9 _ -`) → `[API_KEY]` (`[TOKEN]` inside a `Bearer` header); bare UUIDs and `HRKU-` + UUID are left alone; tokens glued to longer `[A-Za-z0-9_-]` runs are not matched |
+| Netlify tokens (`netlifyToken`) | `nfp_` (personal access), `nfc_` (CLI), `nfo_` (OAuth), `nfu_` (app.netlify.com) or `nfb_` (build) + 32 or more base64url characters → `[TOKEN]`; short lookalikes such as `nfp_abc`, prefixes glued to a longer word and legacy unprefixed tokens are left alone |
 | Slack incoming webhooks | `https://hooks.slack.com/services/…` (also `hooks.slack-gov.com`) → `[WEBHOOK]` |
 | Private key blocks | `-----BEGIN PRIVATE KEY-----` (also `ENCRYPTED`, `RSA`, `EC`, … and truncated blocks with no `END` line) → `[PRIVATE_KEY]` |
 | SSN | `123-45-6789` → `[SSN]` |

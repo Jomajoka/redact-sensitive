@@ -43,6 +43,11 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Added
 
+- Netlify authentication tokens (`nfp_`, `nfc_`, `nfo_`, `nfu_` or `nfb_`
+  followed by 32 or more base64url characters) are now redacted as
+  `[TOKEN]`; short lookalikes such as `nfp_abc` and ordinary text mentioning
+  Netlify are left alone
+  ([#120](https://github.com/sharkohark1234/redact-sensitive/issues/120)).
 - `redactStream(options?)` in `redact-sensitive/src/stream`: a Node.js
   `Transform` stream that redacts text line by line as it flows through, with
   the same options as `redact()`. Secrets split across chunks, multi-byte UTF-8
