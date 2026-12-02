@@ -56,6 +56,12 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   now redacted as `[API_KEY]`; placeholders such as `pplx-...` and ordinary
   text mentioning Perplexity are left alone
   ([#125](https://github.com/sharkohark1234/redact-sensitive/issues/125)).
+- Vercel tokens are now redacted as `[TOKEN]`: the prefixed formats (`vcp_`,
+  `vci_`, `vca_`, `vcr_`, `vck_` followed by 20 or more alphanumeric
+  characters), and legacy 24-character tokens only right after
+  `VERCEL_TOKEN` or `VERCEL_API_TOKEN`, keeping the key name; short
+  lookalikes and bare identifiers are left alone
+  ([#119](https://github.com/sharkohark1234/redact-sensitive/issues/119)).
 - Docker Hub personal access tokens (`dckr_pat_` followed by 27 base64url
   characters) are now redacted as `[TOKEN]`; placeholders such as
   `dckr_pat_...` and ordinary text mentioning Docker are left alone
