@@ -433,6 +433,17 @@ const PATTERNS = [
     regex: /\bfigd_[A-Za-z0-9]{40,}\b/g,
   },
   {
+    name: 'dockerHubToken',
+    label: '[TOKEN]',
+    // Docker Hub personal access tokens: the literal `dckr_pat_` prefix
+    // followed by exactly 27 characters. Docker draws the body from the
+    // base64url alphabet, so `_` and `-` can appear inside it; for the same
+    // reason they count as token characters on both sides, so a prefix glued
+    // to a longer word (`xdckr_pat_...`) or a longer run is not matched, and
+    // placeholders such as `dckr_pat_...` stay untouched.
+    regex: /(?<![A-Za-z0-9_-])dckr_pat_[A-Za-z0-9_-]{27}(?![A-Za-z0-9_-])/g,
+  },
+  {
     name: 'supabaseToken',
     label: '[TOKEN]',
     // The CLI accepts sbp_, sbp_oauth_ and sbp_v0_ followed by 40 lowercase

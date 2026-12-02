@@ -52,6 +52,10 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   only right after `RAILWAY_TOKEN`, `RAILWAY_API_TOKEN` or
   `RAILWAY_PROJECT_TOKEN`; bare UUIDs and unrelated identifiers are left alone
   ([#121](https://github.com/sharkohark1234/redact-sensitive/issues/121)).
+- Docker Hub personal access tokens (`dckr_pat_` followed by 27 base64url
+  characters) are now redacted as `[TOKEN]`; placeholders such as
+  `dckr_pat_...` and ordinary text mentioning Docker are left alone
+  ([#124](https://github.com/sharkohark1234/redact-sensitive/issues/124)).
 - `redactStream(options?)` in `redact-sensitive/src/stream`: a Node.js
   `Transform` stream that redacts text line by line as it flows through, with
   the same options as `redact()`. Secrets split across chunks, multi-byte UTF-8
