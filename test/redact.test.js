@@ -1274,6 +1274,86 @@ test('newRelicApiKey honours pattern filters and labels', () => {
   assert.equal(redact(key, { keepLabels: false, replacement: '***' }), '***');
 });
 
+// --- Issue #121: Railway API tokens (context-bound) ---
+
+// Synthetic UUID v4 placeholders, assembled without storing a token literal.
+const RAILWAY_UUID = ['0'.repeat(8), '0'.repeat(4), '4' + '0'.repeat(3), '8' + '0'.repeat(3), '0'.repeat(12)].join('-');
+const RAILWAY_ONLY = { only: ['railwayApiToken'] };
+
+test('redacts Railway UUID tokens only after Railway key names', () => {
+  for (const key of ['RAILWAY_TOKEN', 'RAILWAY_API_TOKEN', 'RAILWAY_PROJECT_TOKEN']) {
+    for (const [prefix, suffix] of [
+      [`${key}=`, ''],
+      [`${key}: `, ''],
+      [`export ${key} = "`, '"'],
+      [`${key}='`, "'"],
+      [`{"${key}": "`, '"}'],
+      [`${key.toLowerCase()}\t:\t`, ''],
+    ]) {
+      assert.equal(redact(`${prefix}${RAILWAY_UUID}${suffix}`), `${prefix}[API_KEY]${suffix}`);
+    }
+  }
+  const upper = ['a'.repeat(8), 'a'.repeat(4), '4aaa', 'Baaa', 'a'.repeat(12)].join('-').toUpperCase();
+  assert.equal(redact(`RAILWAY_TOKEN=${upper}.`), 'RAILWAY_TOKEN=[API_KEY].');
+});
+
+test('Railway redaction keeps bare UUIDs and unrelated names readable', () => {
+  for (const text of [
+    RAILWAY_UUID,
+    `project_id=${RAILWAY_UUID}`,
+    `RAILWAY_PROJECT_ID=${RAILWAY_UUID}`,
+    `MY_RAILWAY_TOKEN=${RAILWAY_UUID}`,
+    `X-RAILWAY_TOKEN=${RAILWAY_UUID}`,
+    `NOTRAILWAY_TOKEN=${RAILWAY_UUID}`,
+    `RAILWAY_TOKEN_FILE=${RAILWAY_UUID}`,
+    `RAILWAY_TOKEN and ${RAILWAY_UUID}`,
+    `RAILWAY_TOKEN=\n${RAILWAY_UUID}`,
+    'RAILWAY_TOKEN=<token>',
+  ]) {
+    assert.equal(redact(text), text, text);
+    assert.deepEqual(findSensitive(text, RAILWAY_ONLY), [], text);
+  }
+});
+
+test('Railway redaction requires a complete UUID v4 value', () => {
+  for (const value of [
+    RAILWAY_UUID.slice(1),
+    RAILWAY_UUID.replace('-4000-', '-1000-'),
+    RAILWAY_UUID.replace('-8000-', '-7000-'),
+    RAILWAY_UUID.replace(/0$/, 'g'),
+    `${RAILWAY_UUID}0`,
+    `${RAILWAY_UUID}g`,
+    `${RAILWAY_UUID}_old`,
+    `${RAILWAY_UUID}-old`,
+    `token_${RAILWAY_UUID}`,
+  ]) {
+    const text = `RAILWAY_TOKEN=${value}`;
+    assert.equal(redact(text), text, text);
+    assert.deepEqual(findSensitive(text, RAILWAY_ONLY), [], text);
+  }
+});
+
+test('findSensitive reports only Railway token values and their exact positions', () => {
+  const prefix = 'config {"RAILWAY_TOKEN": "';
+  const middle = '", RAILWAY_PROJECT_TOKEN=';
+  const text = `${prefix}${RAILWAY_UUID}${middle}${RAILWAY_UUID}}`;
+  assert.deepEqual(findSensitive(text), [
+    { type: 'railwayApiToken', value: RAILWAY_UUID, index: prefix.length },
+    { type: 'railwayApiToken', value: RAILWAY_UUID, index: prefix.length + RAILWAY_UUID.length + middle.length },
+  ]);
+  assert.equal(redact(text), `${prefix}[API_KEY]${middle}[API_KEY]}`);
+});
+
+test('railwayApiToken honours filters and replacement labels', () => {
+  const text = `RAILWAY_TOKEN=${RAILWAY_UUID}`;
+  assert.equal(redact(text, RAILWAY_ONLY), 'RAILWAY_TOKEN=[API_KEY]');
+  assert.equal(redact(text, { except: ['railwayApiToken'] }), text);
+  assert.equal(redact(text, { only: ['email'] }), text);
+  assert.equal(redact(text, { labels: { railwayApiToken: '[RAILWAY]' } }), 'RAILWAY_TOKEN=[RAILWAY]');
+  assert.equal(redact(text, { keepLabels: false, replacement: '***' }), 'RAILWAY_TOKEN=***');
+  assert.deepEqual(findSensitive(text, { except: ['railwayApiToken'] }), []);
+});
+
 // --- Issue #98: Datadog API keys and application keys (context-bound) ---
 
 // Placeholders assembled at runtime so no key-shaped literal is committed:
