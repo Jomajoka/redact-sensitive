@@ -1940,6 +1940,42 @@ test('resendApiKey honours pattern filters and labels', () => {
   assert.equal(redact(token, { keepLabels: false, replacement: '***' }), '***');
 });
 
+// --- Issue #132: Mailgun API keys (key-...) ---
+
+// Placeholder assembled at runtime so no key-shaped literal is committed:
+// `key-` + 32 lowercase alphanumeric characters, the classic Mailgun shape.
+const mailgunToken = () => `key-${'a'.repeat(32)}`;
+
+test('redacts a Mailgun API key as an API key', () => {
+  const token = mailgunToken();
+  assert.equal(redact(`key ${token}`), 'key [API_KEY]');
+  assert.equal(redact(`MAILGUN_API_KEY=${token}`), 'MAILGUN_API_KEY=[API_KEY]');
+  const found = findSensitive(`key ${token}`);
+  assert.ok(found.some((f) => f.type === 'mailgunApiKey' && f.value === token));
+});
+
+test('bare key- prefix and wrong-length Mailgun strings stay untouched', () => {
+  for (const text of [
+    'key-',
+    'key-abc',
+    `key-${'a'.repeat(31)}`,
+    `key-${'a'.repeat(33)}`,
+    `key-${'A'.repeat(32)}`,
+    'see key-... in the docs',
+  ]) {
+    assert.equal(redact(text), text);
+    assert.deepEqual(findSensitive(text, { only: ['mailgunApiKey'] }), []);
+  }
+});
+
+test('mailgunApiKey honours pattern filters and labels', () => {
+  const token = mailgunToken();
+  assert.equal(redact(token, { except: ['mailgunApiKey'] }), token);
+  assert.equal(redact(token, { only: ['mailgunApiKey'] }), '[API_KEY]');
+  assert.equal(redact(token, { labels: { mailgunApiKey: '[MAILGUN]' } }), '[MAILGUN]');
+  assert.equal(redact(token, { keepLabels: false, replacement: '***' }), '***');
+});
+
 // --- Issue #101: OpenRouter API keys (sk-or-v1-...) ---
 
 // Placeholder assembled at runtime so no key-shaped literal is committed:

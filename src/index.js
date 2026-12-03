@@ -558,6 +558,15 @@ const PATTERNS = [
     regex: /\bre_[A-Za-z0-9]{8}_[A-Za-z0-9]{24}\b/g,
   },
   {
+    name: 'mailgunApiKey',
+    label: '[API_KEY]',
+    // Mailgun classic private API keys: the literal `key-` prefix followed
+    // by exactly 32 lowercase alphanumeric characters. The exact length keeps
+    // short placeholders such as `key-...` untouched, and the trailing word
+    // boundary prevents partial matches on longer runs.
+    regex: /\bkey-[a-z0-9]{32}\b/g,
+  },
+  {
     name: 'linearApiKey',
     label: '[API_KEY]',
     // Linear API keys: the literal `lin_api_` prefix followed by exactly
