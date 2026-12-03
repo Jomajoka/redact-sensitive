@@ -2799,6 +2799,10 @@ test('redacts a legacy Vercel token only after a Vercel key name, keeping the na
   for (const [prefix, suffix] of [
     ['VERCEL_TOKEN=', ''],
     ['VERCEL_API_TOKEN: ', ''],
+    ['Vercel_Token=', ''],
+    ['Vercel_Api_Token: ', ''],
+    ['VERCEL_Api_TOKEN=', ''],
+    ['vercel_API_token=', ''],
     ['export VERCEL_TOKEN="', '"'],
     ["vercel_token='", "'"],
     ['{"VERCEL_TOKEN": "', '"}'],
@@ -2807,6 +2811,9 @@ test('redacts a legacy Vercel token only after a Vercel key name, keeping the na
   }
   assert.deepEqual(findSensitive(`VERCEL_TOKEN=${value}`, VERCEL_ONLY), [
     { type: 'vercelApiToken', value, index: 13 },
+  ]);
+  assert.deepEqual(findSensitive(`Vercel_Api_Token=${value}`, VERCEL_ONLY), [
+    { type: 'vercelApiToken', value, index: 17 },
   ]);
 });
 
@@ -2828,6 +2835,7 @@ test('Vercel near misses and ordinary text stay untouched', () => {
     vercelLegacy(),
     `project_id=${vercelLegacy()}`,
     `MY_VERCEL_TOKEN=${vercelLegacy()}`,
+    `My_Vercel_Token=${vercelLegacy()}`,
     `VERCEL_TOKEN=${vercelLegacy()}a`,
     `VERCEL_TOKEN=${vercelLegacy().slice(1)}`,
     `VERCEL_TOKEN=\n${vercelLegacy()}`,
