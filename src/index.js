@@ -443,10 +443,13 @@ const PATTERNS = [
     // characters on both sides, so a prefix glued to a longer word is not a
     // token. Older tokens are a bare run of 24 alphanumerics, which looks like
     // any identifier, so (as with railwayApiToken) they are only redacted
-    // right after `VERCEL_TOKEN` or `VERCEL_API_TOKEN` (upper or lower case),
-    // keeping the key name. The two shapes share one pattern so they can be
-    // switched off together with `except: ['vercelApiToken']`.
-    regex: /(?<![A-Za-z0-9_-])(?:((?:VERCEL|vercel)_(?:(?:API|api)_)?(?:TOKEN|token)["']?[ 	]*[:=][ 	]*["']?)[A-Za-z0-9]{24}|vc[piark]_[A-Za-z0-9]{20,})(?![A-Za-z0-9_-])/g,
+    // right after `VERCEL_TOKEN` or `VERCEL_API_TOKEN` (in any
+    // capitalisation), keeping the key name. The two shapes share one
+    // pattern so they can be switched off together with
+    // `except: ['vercelApiToken']`. The `(?i:...)` group makes only the key
+    // name case-insensitive: the `vc[piark]_` branch stays case-sensitive,
+    // so an upper-case `VCP_...` lookalike is not a token.
+    regex: /(?<![A-Za-z0-9_-])(?:((?i:VERCEL_(?:API_)?TOKEN)["']?[ 	]*[:=][ 	]*["']?)[A-Za-z0-9]{24}|vc[piark]_[A-Za-z0-9]{20,})(?![A-Za-z0-9_-])/g,
     labelFor: (match, groups) => [groups[0] || '', '[TOKEN]'],
   },
   {
