@@ -446,10 +446,12 @@ const PATTERNS = [
     // right after `VERCEL_TOKEN` or `VERCEL_API_TOKEN` (in any
     // capitalisation), keeping the key name. The two shapes share one
     // pattern so they can be switched off together with
-    // `except: ['vercelApiToken']`. The `(?i:...)` group makes only the key
-    // name case-insensitive: the `vc[piark]_` branch stays case-sensitive,
+    // `except: ['vercelApiToken']`. The key name is spelled out with
+    // character classes instead of an inline `(?i:...)` modifier, which
+    // needs Node 24+ while this package supports Node >= 16: only the key
+    // name is case-insensitive, the `vc[piark]_` branch stays case-sensitive,
     // so an upper-case `VCP_...` lookalike is not a token.
-    regex: /(?<![A-Za-z0-9_-])(?:((?i:VERCEL_(?:API_)?TOKEN)["']?[ 	]*[:=][ 	]*["']?)[A-Za-z0-9]{24}|vc[piark]_[A-Za-z0-9]{20,})(?![A-Za-z0-9_-])/g,
+    regex: /(?<![A-Za-z0-9_-])(?:([Vv][Ee][Rr][Cc][Ee][Ll]_(?:[Aa][Pp][Ii]_)?[Tt][Oo][Kk][Ee][Nn]["']?[ 	]*[:=][ 	]*["']?)[A-Za-z0-9]{24}|vc[piark]_[A-Za-z0-9]{20,})(?![A-Za-z0-9_-])/g,
     labelFor: (match, groups) => [groups[0] || '', '[TOKEN]'],
   },
   {
