@@ -623,6 +623,27 @@ const PATTERNS = [
     regex: /(?<![A-Za-z0-9_-])SG\.[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]{43}(?![A-Za-z0-9_-])/g,
   },
   {
+    name: 'brevoApiKey',
+    label: '[API_KEY]',
+    // Brevo API keys: the literal `xkeysib-` prefix, a 64-character
+    // lowercase hex segment, a dash, and a 16-character alphanumeric
+    // segment (89 characters in total). The lengths follow the
+    // gitleaks `sendinblue-api-token` rule. The exact lengths keep
+    // bare mentions such as `xkeysib-` and the SMTP key prefix
+    // `xsmtpsib-` untouched, and the lookarounds mean a longer run
+    // is not a key either (no partial match).
+    regex: /(?<![A-Za-z0-9_-])xkeysib-[0-9a-f]{64}-[A-Za-z0-9]{16}(?![A-Za-z0-9_-])/g,
+  },
+  {
+    name: 'postmanApiKey',
+    label: '[API_KEY]',
+    // Postman API keys: the literal `PMAK-` prefix followed by exactly
+    // 24 lowercase hex characters. The exact length keeps bare mentions
+    // such as `PMAK-` untouched, and the lookarounds mean a longer run
+    // is not a key either (no partial match).
+    regex: /(?<![A-Za-z0-9_-])PMAK-[0-9a-f]{24}(?![A-Za-z0-9_-])/g,
+  },
+  {
     name: 'twilioApiKey',
     label: '[API_KEY]',
     // Twilio API keys: the literal `SK` prefix followed by exactly 32
