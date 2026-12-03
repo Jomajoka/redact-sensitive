@@ -2386,6 +2386,83 @@ test('bare SG. mentions and wrong-length SG. strings stay untouched', () => {
   }
 });
 
+// --- Issue #89: Brevo API keys (xkeysib- + 64 hex + - + 16 alnum) ---
+// --- Issue #90: Postman API keys (PMAK- + 24 hex) ---
+
+// Placeholders assembled at runtime so no key-shaped literal is
+// committed: `xkeysib-` + 64 lowercase hex characters + `-` + 16
+// alphanumeric characters, the documented Brevo key shape, and
+// `PMAK-` + 24 lowercase hex characters, the documented Postman key
+// shape. 'a' is a valid hex character and 'b' is alphanumeric, so the
+// parts join into well-formed keys without writing one out literally.
+const brevoApiKey = () => 'xkeysib-' + 'a'.repeat(64) + '-' + 'b'.repeat(16);
+const postmanApiKey = () => 'PMAK-' + 'a'.repeat(24);
+
+test('redacts a Brevo API key as an API key', () => {
+  const token = brevoApiKey();
+  assert.equal(redact(token), '[API_KEY]');
+  assert.equal(redact(`key ${token} leaked`), 'key [API_KEY] leaked');
+  assert.equal(redact(`BREVO_API_KEY=${token}`), 'BREVO_API_KEY=[API_KEY]');
+  const found = findSensitive(`key ${token}`);
+  assert.ok(found.some((f) => f.type === 'brevoApiKey' && f.value === token));
+});
+
+test('brevoApiKey honours pattern filters and labels', () => {
+  const token = brevoApiKey();
+  assert.equal(redact(token, { except: ['brevoApiKey'] }), token);
+  assert.equal(redact(token, { only: ['brevoApiKey'] }), '[API_KEY]');
+  assert.equal(redact(token, { labels: { brevoApiKey: '[BREVO]' } }), '[BREVO]');
+  assert.equal(redact(token, { keepLabels: false, replacement: '***' }), '***');
+});
+
+test('bare xkeysib- mentions and wrong-shape Brevo strings stay untouched', () => {
+  for (const text of [
+    'xkeysib-',
+    'see xkeysib- in the docs',
+    `xkeysib-${'a'.repeat(64)}`, // 64 hex but no `-` + 16-character suffix
+    `xkeysib-${'a'.repeat(63)}-${'b'.repeat(16)}`, // hex segment one short
+    `xkeysib-${'a'.repeat(64)}-${'b'.repeat(15)}`, // suffix one short
+    `xkeysib-${'a'.repeat(64)}-${'b'.repeat(17)}`, // suffix one long
+    `xsmtpsib-${'a'.repeat(64)}-${'b'.repeat(16)}`, // SMTP key prefix, not an API key
+  ]) {
+    assert.equal(redact(text), text);
+    assert.deepEqual(findSensitive(text, { only: ['brevoApiKey'] }), []);
+  }
+});
+
+test('redacts a Postman API key as an API key', () => {
+  const token = postmanApiKey();
+  assert.equal(redact(token), '[API_KEY]');
+  assert.equal(redact(`key ${token} leaked`), 'key [API_KEY] leaked');
+  assert.equal(redact(`POSTMAN_API_KEY=${token}`), 'POSTMAN_API_KEY=[API_KEY]');
+  const found = findSensitive(`key ${token}`);
+  assert.ok(found.some((f) => f.type === 'postmanApiKey' && f.value === token));
+});
+
+test('postmanApiKey honours pattern filters and labels', () => {
+  const token = postmanApiKey();
+  assert.equal(redact(token, { except: ['postmanApiKey'] }), token);
+  assert.equal(redact(token, { only: ['postmanApiKey'] }), '[API_KEY]');
+  assert.equal(redact(token, { labels: { postmanApiKey: '[POSTMAN]' } }), '[POSTMAN]');
+  assert.equal(redact(token, { keepLabels: false, replacement: '***' }), '***');
+});
+
+test('bare PMAK- mentions and wrong-length Postman strings stay untouched', () => {
+  for (const text of [
+    'PMAK-',
+    'see PMAK- in the docs',
+    `PMAK-${'a'.repeat(19)}`, // hex segment too short
+    `PMAK-${'a'.repeat(23)}`, // hex segment one short
+    `PMAK-${'a'.repeat(25)}`, // hex segment one long
+    `PMAK-${'A'.repeat(24)}`, // uppercase hex is not a Postman key
+    `PMAK-${'a'.repeat(24)}_v2`, // trailing underscore means a longer identifier
+    `PMAK-${'a'.repeat(24)}-v2`, // trailing dash means a longer identifier
+  ]) {
+    assert.equal(redact(text), text);
+    assert.deepEqual(findSensitive(text, { only: ['postmanApiKey'] }), []);
+  }
+});
+
 // --- Issue #45: Twilio API keys (SK + 32 hex) ---
 
 // Placeholders assembled at runtime so no key-shaped literal is
