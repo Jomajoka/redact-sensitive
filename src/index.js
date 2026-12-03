@@ -466,6 +466,17 @@ const PATTERNS = [
     regex: /(?<![A-Za-z0-9_-])dckr_pat_[A-Za-z0-9_-]{27}(?![A-Za-z0-9_-])/g,
   },
   {
+    name: 'squareAccessToken',
+    label: '[TOKEN]',
+    // Square personal access tokens: the literal `sq0atp-` prefix followed
+    // by exactly 22 characters from the base64url alphabet. The exact
+    // length keeps short placeholder strings such as `sq0atp-...` untouched,
+    // and the lookarounds mean a longer run is not a token either (no
+    // partial match). Square OAuth application secrets (`sq0csp-`) are not
+    // covered: Square's docs give no body length for them.
+    regex: /(?<![A-Za-z0-9_-])sq0atp-[A-Za-z0-9_-]{22}(?![A-Za-z0-9_-])/g,
+  },
+  {
     name: 'supabaseToken',
     label: '[TOKEN]',
     // The CLI accepts sbp_, sbp_oauth_ and sbp_v0_ followed by 40 lowercase
