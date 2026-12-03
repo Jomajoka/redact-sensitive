@@ -2911,3 +2911,59 @@ test('dockerHubToken honours pattern filters and labels', () => {
   assert.equal(redact(token, { labels: { dockerHubToken: '[DOCKER]' } }), '[DOCKER]');
   assert.equal(redact(token, { only: ['email'] }), token);
 });
+
+// --- Issue #94: Square personal access tokens (sq0atp- + 22 chars) ---
+
+// Built at runtime so no token-shaped literal is committed. The body is a
+// run of placeholder `A`s — never a realistic-looking example key.
+const squareToken = (body = 'A'.repeat(22)) => `sq0atp-${body}`;
+
+test('squareToken fixture has a 22-character body', () => {
+  assert.equal(squareToken().length, 29);
+});
+
+test('redacts a Square personal access token', () => {
+  const token = squareToken();
+  assert.equal(redact(token), '[TOKEN]');
+  assert.equal(redact(`token ${token} end`), 'token [TOKEN] end');
+  assert.equal(redact(`SQUARE_ACCESS_TOKEN=${token}`), 'SQUARE_ACCESS_TOKEN=[TOKEN]');
+  assert.equal(redact(`'${token}'.`), "'[TOKEN]'.");
+  assert.deepEqual(findSensitive(`key ${token}`, { only: ['squareAccessToken'] }), [
+    { type: 'squareAccessToken', value: token, index: 4 },
+  ]);
+});
+
+test('Square near misses and ordinary text stay untouched', () => {
+  for (const text of [
+    'paste your Square personal access token here',
+    'Create a token that starts with sq0atp-... in the Developer Console',
+    'sq0atp-',
+    squareToken('A'.repeat(21)),
+    squareToken('A'.repeat(23)),
+    `sq0atp${'A'.repeat(22)}`,
+    `sq0ctp-${'A'.repeat(22)}`,
+    `SQ0ATP-${'A'.repeat(22)}`,
+    // A prefix glued to a longer word is not a token.
+    `x${squareToken()}`,
+    `_${squareToken()}`,
+    `-${squareToken()}`,
+  ]) {
+    assert.equal(redact(text, { only: ['squareAccessToken'] }), text);
+    assert.deepEqual(findSensitive(text, { only: ['squareAccessToken'] }), []);
+  }
+});
+
+test('two Square tokens in one line are each redacted', () => {
+  const a = squareToken();
+  const b = squareToken('B'.repeat(22));
+  assert.equal(redact(`${a} ${b}`), '[TOKEN] [TOKEN]');
+  assert.equal(redact(`${a},${b}`), '[TOKEN],[TOKEN]');
+});
+
+test('squareAccessToken honours pattern filters and labels', () => {
+  const token = squareToken();
+  assert.equal(redact(token, { except: ['squareAccessToken'] }), token);
+  assert.equal(redact(token, { only: ['squareAccessToken'] }), '[TOKEN]');
+  assert.equal(redact(token, { labels: { squareAccessToken: '[SQUARE]' } }), '[SQUARE]');
+  assert.equal(redact(token, { only: ['email'] }), token);
+});
