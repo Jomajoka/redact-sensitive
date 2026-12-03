@@ -4,6 +4,8 @@ All notable changes to redact-sensitive are documented here. The format is
 based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
+- Fixed `vercelApiToken` so legacy 24-character Vercel tokens are redacted after a Vercel key name in any capitalisation (`Vercel_Token`, `Vercel_Api_Token`, …), not just all-upper or all-lower. The `vc[piark]_` prefixed tokens stay case-sensitive.
+  ([#129](https://github.com/sharkohark1234/redact-sensitive/issues/129)).
 - Landing page (`docs/index.html`): synced the API keys list with the README (added Airtable, Grafana, OpenRouter, Resend, Linear, Mapbox, Google Cloud, PyPI, npm, Bitbucket, PlanetScale, Replicate, Datadog and New Relic) and added IPv6 to the redacted-types table.
 - Fixed Deno testing environment to support native type-checking. The Deno test command is now simply `deno test --allow-read --unstable-detect-cjs test/` without the `--no-check` flag.
   ([#82](https://github.com/sharkohark1234/redact-sensitive/issues/82)).
