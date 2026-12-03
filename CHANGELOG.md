@@ -6,6 +6,10 @@ based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 - Added a `mailgunApiKey` pattern for classic Mailgun private API keys (`key-` + 32 lowercase alphanumeric characters).
   ([#132](https://github.com/sharkohark1234/redact-sensitive/issues/132)).
+- Added a `brevoApiKey` pattern for Brevo API keys (`xkeysib-` + 64 lowercase hex characters + `-` + 16 alphanumeric characters), based on #93 by @kannan3520.
+  ([#89](https://github.com/sharkohark1234/redact-sensitive/issues/89)).
+- Added a `postmanApiKey` pattern for Postman API keys (`PMAK-` + 24 lowercase hex characters), based on #93 by @kannan3520.
+  ([#90](https://github.com/sharkohark1234/redact-sensitive/issues/90)).
 - Added a `squareAccessToken` pattern for Square personal access tokens (`sq0atp-` + 22 characters).
   ([#94](https://github.com/sharkohark1234/redact-sensitive/issues/94)).
 - Fixed the `vercelApiToken` pattern from #129: it used an inline `(?i:...)` modifier that only Node 24+ parses, so the package failed to load (and CI failed) on Node 16/20/22. The key name is now spelled out with character classes, which work on every supported Node version.
