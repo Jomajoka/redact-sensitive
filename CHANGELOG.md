@@ -4,6 +4,8 @@ All notable changes to redact-sensitive are documented here. The format is
 based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
+- Added a `dynatraceApiToken` pattern for Dynatrace API tokens (`dt0` + one letter + two digits, then a 24-character identifier and a 64-character secret portion, all uppercase letters and digits, dot-separated).
+  ([#137](https://github.com/sharkohark1234/redact-sensitive/issues/137)).
 - Added a `circleciApiToken` pattern for CircleCI personal API tokens (`CCIPAT_` + 22 alphanumeric characters + `_` + 40 lowercase hex characters).
   ([#135](https://github.com/sharkohark1234/redact-sensitive/issues/135)).
 - Added a `groqApiKey` pattern for Groq API keys (`gsk_` followed by 52 alphanumeric characters), based on #103 by @jeetsghosh09.

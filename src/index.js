@@ -858,6 +858,17 @@ const PATTERNS = [
     regex: /\bCCIPAT_[A-Za-z0-9]{22}_[0-9a-f]{40}\b/g,
   },
   {
+    name: 'dynatraceApiToken',
+    label: '[TOKEN]',
+    // Dynatrace API tokens: the `dt0` prefix, one letter and two digits
+    // (`dt0c01` in Dynatrace's own docs), then a 24-character public
+    // identifier and a 64-character secret portion, all uppercase letters and
+    // digits, joined by dots. Both blocks have an exact length and the prefix
+    // is provider-specific, so short placeholders such as `dt0c01....` and
+    // longer runs stay untouched.
+    regex: /\bdt0[a-zA-Z][0-9]{2}\.[A-Z0-9]{24}\.[A-Z0-9]{64}\b/g,
+  },
+  {
     name: 'genericApiKey',
     label: '[API_KEY]',
     // The value class includes '+' and '=' because real secret values are

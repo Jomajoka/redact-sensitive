@@ -3179,3 +3179,73 @@ test('circleciApiToken honours pattern filters and labels', () => {
   assert.equal(redact(token, { labels: { circleciApiToken: '[CIRCLECI]' } }), '[CIRCLECI]');
   assert.equal(redact(token, { only: ['email'] }), token);
 });
+
+// --- Issue #137: Dynatrace API tokens (dt0<letter><2 digits>.<24>.<64>) ---
+
+// Built at runtime so no token-shaped literal is committed. Both parts are
+// runs of placeholder `A`s and `B`s — never a realistic-looking example token.
+const dynatraceToken = (head = 'dt0c01', id = 'A'.repeat(24), secret = 'B'.repeat(64)) =>
+  `${head}.${id}.${secret}`;
+
+test('dynatraceToken fixture has the documented shape', () => {
+  assert.equal(dynatraceToken().length, 96);
+  assert.match(dynatraceToken(), /^dt0[a-zA-Z][0-9]{2}\.[A-Z0-9]{24}\.[A-Z0-9]{64}$/);
+});
+
+test('redacts a Dynatrace API token', () => {
+  const token = dynatraceToken();
+  assert.equal(redact(token), '[TOKEN]');
+  assert.equal(redact(`token is ${token}`), 'token is [TOKEN]');
+  assert.equal(redact(`DT_API_TOKEN=${token}`), 'DT_API_TOKEN=[TOKEN]');
+  assert.equal(redact(`'${token}'.`), "'[TOKEN]'.");
+  assert.deepEqual(findSensitive(`key ${token}`), [
+    { type: 'dynatraceApiToken', value: token, index: 4 },
+  ]);
+  assert.deepEqual(findSensitive(`key ${token}`, { only: ['dynatraceApiToken'] }), [
+    { type: 'dynatraceApiToken', value: token, index: 4 },
+  ]);
+});
+
+test('Dynatrace near misses and ordinary text stay untouched', () => {
+  for (const text of [
+    'paste your Dynatrace API token here',
+    'Dynatrace tokens look like dt0c01.... in the docs',
+    'dt0c01.',
+    'dt0c01....',
+    // The middle part must be exactly 24 characters.
+    dynatraceToken('dt0c01', 'A'.repeat(23)),
+    dynatraceToken('dt0c01', 'A'.repeat(25)),
+    // The secret part must be exactly 64 characters.
+    dynatraceToken('dt0c01', 'A'.repeat(24), 'B'.repeat(63)),
+    dynatraceToken('dt0c01', 'A'.repeat(24), 'B'.repeat(65)),
+    // Both blocks are uppercase letters and digits only.
+    dynatraceToken('dt0c01', 'a'.repeat(24)),
+    dynatraceToken('dt0c01', 'A'.repeat(24), 'b'.repeat(64)),
+    // The prefix is `dt0`, one letter and two digits.
+    dynatraceToken('dt1c01'),
+    dynatraceToken('dt0c1'),
+    dynatraceToken('DT0C01'),
+    // A token glued to a longer word is not a token.
+    `x${dynatraceToken()}`,
+    `_${dynatraceToken()}`,
+    `${dynatraceToken()}x`,
+  ]) {
+    assert.equal(redact(text, { only: ['dynatraceApiToken'] }), text);
+    assert.deepEqual(findSensitive(text, { only: ['dynatraceApiToken'] }), []);
+  }
+});
+
+test('two Dynatrace tokens in one line are each redacted', () => {
+  const a = dynatraceToken();
+  const b = dynatraceToken('dt0a99', 'C'.repeat(24), 'D'.repeat(64));
+  assert.equal(redact(`${a} ${b}`), '[TOKEN] [TOKEN]');
+  assert.equal(redact(`${a},${b}`), '[TOKEN],[TOKEN]');
+});
+
+test('dynatraceApiToken honours pattern filters and labels', () => {
+  const token = dynatraceToken();
+  assert.equal(redact(token, { except: ['dynatraceApiToken'] }), token);
+  assert.equal(redact(token, { only: ['dynatraceApiToken'] }), '[TOKEN]');
+  assert.equal(redact(token, { labels: { dynatraceApiToken: '[DYNATRACE]' } }), '[DYNATRACE]');
+  assert.equal(redact(token, { only: ['email'] }), token);
+});
