@@ -549,6 +549,14 @@ const PATTERNS = [
     regex: /\b[sr]k_(?:live|test)_[A-Za-z0-9]{24,}\b/g,
   },
   {
+    name: 'groqApiKey',
+    label: '[API_KEY]',
+    // Groq API keys: the literal `gsk_` prefix followed by exactly 52
+    // alphanumeric characters (56 characters total). The exact length
+    // keeps placeholders such as `gsk_...` untouched.
+    regex: /\bgsk_[A-Za-z0-9]{52}\b/g,
+  },
+  {
     name: 'resendApiKey',
     label: '[API_KEY]',
     // Resend API keys: the literal `re_` prefix, an 8-character
