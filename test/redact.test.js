@@ -3249,3 +3249,64 @@ test('dynatraceApiToken honours pattern filters and labels', () => {
   assert.equal(redact(token, { labels: { dynatraceApiToken: '[DYNATRACE]' } }), '[DYNATRACE]');
   assert.equal(redact(token, { only: ['email'] }), token);
 });
+
+// --- Issue #136: Pulumi Cloud access tokens (pul- + 40 lowercase hex) ---
+
+// Built at runtime so no token-shaped literal is committed. The body is a run
+// of placeholder `a`s — never a realistic-looking example token.
+const pulumiToken = (body = 'a'.repeat(40)) => `pul-${body}`;
+
+test('pulumiToken fixture has a 40-character body', () => {
+  assert.equal(pulumiToken().length, 44);
+  assert.match(pulumiToken(), /^pul-[0-9a-f]{40}$/);
+});
+
+test('redacts a Pulumi Cloud access token', () => {
+  const token = pulumiToken();
+  assert.equal(redact(token), '[TOKEN]');
+  assert.equal(redact(`token is ${token}`), 'token is [TOKEN]');
+  assert.equal(redact(`PULUMI_ACCESS_TOKEN=${token}`), 'PULUMI_ACCESS_TOKEN=[TOKEN]');
+  assert.equal(redact(`'${token}'.`), "'[TOKEN]'.");
+  assert.deepEqual(findSensitive(`key ${token}`), [
+    { type: 'pulumiAccessToken', value: token, index: 4 },
+  ]);
+  assert.deepEqual(findSensitive(`key ${token}`, { only: ['pulumiAccessToken'] }), [
+    { type: 'pulumiAccessToken', value: token, index: 4 },
+  ]);
+});
+
+test('Pulumi near misses and ordinary text stay untouched', () => {
+  for (const text of [
+    'paste your Pulumi access token here',
+    'Create a token that starts with pul-... in the Pulumi Cloud console',
+    'pul-',
+    'pul-abc',
+    pulumiToken('a'.repeat(39)),
+    pulumiToken('a'.repeat(41)),
+    // The body is lowercase hex only.
+    pulumiToken('A'.repeat(40)),
+    pulumiToken(`${'a'.repeat(39)}g`),
+    // A prefix glued to a longer word is not a token.
+    `x${pulumiToken()}`,
+    `_${pulumiToken()}`,
+    `${pulumiToken()}x`,
+  ]) {
+    assert.equal(redact(text, { only: ['pulumiAccessToken'] }), text);
+    assert.deepEqual(findSensitive(text, { only: ['pulumiAccessToken'] }), []);
+  }
+});
+
+test('two Pulumi tokens in one line are each redacted', () => {
+  const a = pulumiToken();
+  const b = pulumiToken('b'.repeat(40));
+  assert.equal(redact(`${a} ${b}`), '[TOKEN] [TOKEN]');
+  assert.equal(redact(`${a},${b}`), '[TOKEN],[TOKEN]');
+});
+
+test('pulumiAccessToken honours pattern filters and labels', () => {
+  const token = pulumiToken();
+  assert.equal(redact(token, { except: ['pulumiAccessToken'] }), token);
+  assert.equal(redact(token, { only: ['pulumiAccessToken'] }), '[TOKEN]');
+  assert.equal(redact(token, { labels: { pulumiAccessToken: '[PULUMI]' } }), '[PULUMI]');
+  assert.equal(redact(token, { only: ['email'] }), token);
+});

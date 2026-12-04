@@ -869,6 +869,16 @@ const PATTERNS = [
     regex: /\bdt0[a-zA-Z][0-9]{2}\.[A-Z0-9]{24}\.[A-Z0-9]{64}\b/g,
   },
   {
+    name: 'pulumiAccessToken',
+    label: '[TOKEN]',
+    // Pulumi Cloud access tokens (personal, organization and team tokens, the
+    // value of `PULUMI_ACCESS_TOKEN`): the literal `pul-` prefix followed by
+    // exactly 40 lowercase hex characters. The prefix is provider-specific and
+    // the body has an exact length, so short placeholders such as `pul-...`
+    // and longer runs stay untouched.
+    regex: /\bpul-[0-9a-f]{40}\b/g,
+  },
+  {
     name: 'genericApiKey',
     label: '[API_KEY]',
     // The value class includes '+' and '=' because real secret values are
