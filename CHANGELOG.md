@@ -4,6 +4,8 @@ All notable changes to redact-sensitive are documented here. The format is
 based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
+- Added a `groqApiKey` pattern for Groq API keys (`gsk_` followed by 52 alphanumeric characters), based on #103 by @jeetsghosh09.
+  ([#100](https://github.com/sharkohark1234/redact-sensitive/issues/100)).
 - Added a `mailgunApiKey` pattern for classic Mailgun private API keys (`key-` + 32 lowercase alphanumeric characters).
   ([#132](https://github.com/sharkohark1234/redact-sensitive/issues/132)).
 - Added a `brevoApiKey` pattern for Brevo API keys (`xkeysib-` + 64 lowercase hex characters + `-` + 16 alphanumeric characters), based on #93 by @kannan3520.
