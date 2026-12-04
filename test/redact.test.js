@@ -3118,3 +3118,64 @@ test('squareAccessToken honours pattern filters and labels', () => {
   assert.equal(redact(token, { labels: { squareAccessToken: '[SQUARE]' } }), '[SQUARE]');
   assert.equal(redact(token, { only: ['email'] }), token);
 });
+
+// --- Issue #135: CircleCI personal API tokens ---
+// Synthetic only: a run of `A`s, an underscore and a run of `b`s, never a
+// realistic-looking credential.
+const circleciToken = (head = 'A'.repeat(22), tail = 'b'.repeat(40)) => `CCIPAT_${head}_${tail}`;
+
+test('circleciToken fixture has the documented shape', () => {
+  assert.equal(circleciToken().length, 70);
+  assert.match(circleciToken(), /^CCIPAT_[A-Za-z0-9]{22}_[0-9a-f]{40}$/);
+});
+
+test('redacts a CircleCI personal API token', () => {
+  const token = circleciToken();
+  assert.equal(redact(`token is ${token}`), 'token is [TOKEN]');
+  assert.equal(redact(token), '[TOKEN]');
+  assert.deepEqual(findSensitive(`key ${token}`), [
+    { type: 'circleciApiToken', value: token, index: 4 },
+  ]);
+  assert.deepEqual(findSensitive(`key ${token}`, { only: ['circleciApiToken'] }), [
+    { type: 'circleciApiToken', value: token, index: 4 },
+  ]);
+});
+
+test('CircleCI near misses and ordinary text stay untouched', () => {
+  for (const text of [
+    'paste your CircleCI personal API token here',
+    'Create a token that starts with CCIPAT_... in the CircleCI settings',
+    'CCIPAT_',
+    'CCIPAT_abc',
+    circleciToken('A'.repeat(21)),
+    circleciToken('A'.repeat(23)),
+    circleciToken('A'.repeat(22), 'b'.repeat(39)),
+    circleciToken('A'.repeat(22), 'b'.repeat(41)),
+    // The second block is lowercase hex only.
+    circleciToken('A'.repeat(22), 'B'.repeat(40)),
+    // Project tokens are a different prefix and out of scope.
+    `CCIPRJ_${'A'.repeat(22)}_${'b'.repeat(40)}`,
+    // A prefix glued to a longer word, or a longer run, is not a token.
+    `x${circleciToken()}`,
+    `${circleciToken()}x`,
+    `_${circleciToken()}`,
+  ]) {
+    assert.equal(redact(text, { only: ['circleciApiToken'] }), text);
+    assert.deepEqual(findSensitive(text, { only: ['circleciApiToken'] }), []);
+  }
+});
+
+test('two CircleCI tokens in one line are each redacted', () => {
+  const a = circleciToken();
+  const b = circleciToken('B'.repeat(22), 'c'.repeat(40));
+  assert.equal(redact(`${a} ${b}`), '[TOKEN] [TOKEN]');
+  assert.equal(redact(`${a},${b}`), '[TOKEN],[TOKEN]');
+});
+
+test('circleciApiToken honours pattern filters and labels', () => {
+  const token = circleciToken();
+  assert.equal(redact(token, { except: ['circleciApiToken'] }), token);
+  assert.equal(redact(token, { only: ['circleciApiToken'] }), '[TOKEN]');
+  assert.equal(redact(token, { labels: { circleciApiToken: '[CIRCLECI]' } }), '[CIRCLECI]');
+  assert.equal(redact(token, { only: ['email'] }), token);
+});
