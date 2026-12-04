@@ -1940,6 +1940,84 @@ test('resendApiKey honours pattern filters and labels', () => {
   assert.equal(redact(token, { keepLabels: false, replacement: '***' }), '***');
 });
 
+// --- Issue #131: LangSmith API keys (lsv2_pt_...) ---
+
+// Placeholder assembled at runtime so no key-shaped literal is committed:
+// `lsv2_pt_` + 32 hex characters + `_` + 10 hex characters, the documented
+// LangSmith personal access token shape.
+const langsmithKey = (head = 'a'.repeat(32), tail = 'b'.repeat(10)) => `lsv2_pt_${head}_${tail}`;
+
+test('langsmithKey fixture has the documented shape', () => {
+  assert.equal(langsmithKey().length, 51);
+});
+
+test('redacts a LangSmith API key as an API key', () => {
+  const key = langsmithKey();
+  assert.equal(redact(key), '[API_KEY]');
+  assert.equal(redact(`key ${key} leaked`), 'key [API_KEY] leaked');
+  assert.equal(redact(`LANGSMITH_API_KEY=${key}`), 'LANGSMITH_API_KEY=[API_KEY]');
+  assert.equal(redact(`{"apiKey":"${key}"}`), '{"apiKey":"[API_KEY]"}');
+  assert.equal(redact(`See ${key}.`), 'See [API_KEY].');
+  assert.deepEqual(findSensitive(`key ${key}`), [
+    { type: 'langsmithApiKey', value: key, index: 4 },
+  ]);
+});
+
+test('redacts LangSmith keys using every hex digit', () => {
+  const key = langsmithKey('0123456789abcdef'.repeat(2), '9876543210');
+  assert.equal(redact(`key ${key}`), 'key [API_KEY]');
+});
+
+test('two LangSmith keys in one line are each redacted', () => {
+  const a = langsmithKey();
+  const b = langsmithKey('c'.repeat(32), 'd'.repeat(10));
+  assert.equal(redact(`${a} ${b}`), '[API_KEY] [API_KEY]');
+  assert.equal(redact(`${a},${b}`), '[API_KEY],[API_KEY]');
+});
+
+test('bare lsv2_pt_ prefix and LangSmith near misses stay untouched', () => {
+  for (const text of [
+    'lsv2_pt_',
+    'lsv2_pt_abc',
+    'lsv2_pt_...',
+    'see lsv2_pt_ in the LangSmith docs',
+    'LangSmith keys start with lsv2_pt_ and are stored as LANGSMITH_API_KEY',
+    // Wrong lengths: 31- or 33-hex head, 9- or 11-hex tail.
+    langsmithKey('a'.repeat(31)),
+    langsmithKey('a'.repeat(33)),
+    langsmithKey(undefined, 'b'.repeat(9)),
+    langsmithKey(undefined, 'b'.repeat(11)),
+    // Non-hex or uppercase characters in the body.
+    langsmithKey(`${'a'.repeat(31)}g`),
+    langsmithKey(undefined, `${'b'.repeat(9)}z`),
+    langsmithKey('A'.repeat(32)),
+    // Missing separator, wrong or uppercase prefix.
+    `lsv2_pt_${'a'.repeat(32)}${'b'.repeat(10)}`,
+    `LSV2_PT_${'a'.repeat(32)}_${'b'.repeat(10)}`,
+    `lsv1_pt_${'a'.repeat(32)}_${'b'.repeat(10)}`,
+    // Service and tracing keys are out of scope for this pattern.
+    `lsv2_sk_${'a'.repeat(32)}_${'b'.repeat(10)}`,
+    `lsv2_tr_${'a'.repeat(32)}_${'b'.repeat(10)}`,
+    // A key glued to a longer run of word characters is not matched.
+    `x${langsmithKey()}`,
+    `_${langsmithKey()}`,
+    `${langsmithKey()}_x`,
+    `${langsmithKey()}c`,
+  ]) {
+    assert.equal(redact(text, { only: ['langsmithApiKey'] }), text);
+    assert.deepEqual(findSensitive(text, { only: ['langsmithApiKey'] }), []);
+  }
+});
+
+test('langsmithApiKey honours pattern filters and labels', () => {
+  const key = langsmithKey();
+  assert.equal(redact(key, { except: ['langsmithApiKey'] }), key);
+  assert.equal(redact(key, { only: ['langsmithApiKey'] }), '[API_KEY]');
+  assert.equal(redact(key, { labels: { langsmithApiKey: '[LANGSMITH]' } }), '[LANGSMITH]');
+  assert.equal(redact(key, { keepLabels: false, replacement: '***' }), '***');
+  assert.equal(redact(key, { only: ['email'] }), key);
+});
+
 // --- Issue #100: Groq API keys (gsk_...) ---
 
 // Placeholder assembled at runtime so no key-shaped literal is committed:

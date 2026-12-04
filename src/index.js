@@ -566,6 +566,18 @@ const PATTERNS = [
     regex: /\bre_[A-Za-z0-9]{8}_[A-Za-z0-9]{24}\b/g,
   },
   {
+    name: 'langsmithApiKey',
+    label: '[API_KEY]',
+    // LangSmith personal access tokens: the literal `lsv2_pt_` prefix, 32
+    // lowercase hex characters, an underscore, and 10 more lowercase hex
+    // characters. The exact lengths keep short placeholder strings such as
+    // `lsv2_pt_...` untouched, and the word boundaries mean a key glued to a
+    // longer word or run of word characters is not partially matched.
+    // Service keys (`lsv2_sk_`) and tracing keys (`lsv2_tr_`) are out of
+    // scope here.
+    regex: /\blsv2_pt_[0-9a-f]{32}_[0-9a-f]{10}\b/g,
+  },
+  {
     name: 'mailgunApiKey',
     label: '[API_KEY]',
     // Mailgun classic private API keys: the literal `key-` prefix followed
