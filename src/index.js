@@ -847,6 +847,17 @@ const PATTERNS = [
     validate: ipv4Valid,
   },
   {
+    name: 'circleciApiToken',
+    label: '[TOKEN]',
+    // CircleCI personal API tokens: the literal `CCIPAT_` prefix, 22
+    // alphanumeric characters, an underscore and 40 lowercase hex characters.
+    // Both blocks have an exact length and the prefix is provider-specific, so
+    // placeholders such as `CCIPAT_...` and longer runs stay untouched. Project
+    // API tokens (`CCIPRJ_`) are out of scope: their body shape is not
+    // documented.
+    regex: /\bCCIPAT_[A-Za-z0-9]{22}_[0-9a-f]{40}\b/g,
+  },
+  {
     name: 'genericApiKey',
     label: '[API_KEY]',
     // The value class includes '+' and '=' because real secret values are
