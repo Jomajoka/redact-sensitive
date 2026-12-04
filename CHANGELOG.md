@@ -4,6 +4,8 @@ All notable changes to redact-sensitive are documented here. The format is
 based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
+- Added a `langsmithApiKey` pattern for LangSmith personal access tokens (`lsv2_pt_` + 32 lowercase hex characters + `_` + 10 lowercase hex characters).
+  ([#131](https://github.com/sharkohark1234/redact-sensitive/issues/131)).
 - Added a `pulumiAccessToken` pattern for Pulumi Cloud access tokens (`pul-` + 40 lowercase hex characters).
   ([#136](https://github.com/sharkohark1234/redact-sensitive/issues/136)).
 - Added a `dynatraceApiToken` pattern for Dynatrace API tokens (`dt0` + one letter + two digits, then a 24-character identifier and a 64-character secret portion, all uppercase letters and digits, dot-separated).
